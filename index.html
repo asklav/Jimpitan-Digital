@@ -749,7 +749,7 @@
                             <i class="fa-solid fa-palette mr-2"></i> Tampilan & Logo
                         </button>
                         <button onclick="pindahTabAdmin('tab-database-settings')" id="btn-tab-database-settings" class="admin-tab-btn developer-only hidden px-5 py-3 font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer flex items-center whitespace-nowrap transition"><i class="fa-solid fa-database mr-2"></i>Database</button>
-                        <button onclick="pindahTabAdmin('tab-backup-settings')" id="btn-tab-backup-settings" class="admin-tab-btn developer-only hidden px-5 py-3 font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer flex items-center whitespace-nowrap transition"><i class="fa-solid fa-box-archive mr-2"></i>Backup/Restore</button>
+                        <button onclick="pindahTabAdmin('tab-backup-settings')" id="btn-tab-backup-settings" class="admin-tab-btn admin-or-developer-only hidden px-5 py-3 font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer flex items-center whitespace-nowrap transition"><i class="fa-solid fa-box-archive mr-2"></i>Backup/Restore</button>
                         <button onclick="pindahTabAdmin('tab-maintenance-settings')" id="btn-tab-maintenance-settings" class="admin-tab-btn developer-only hidden px-5 py-3 font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer flex items-center whitespace-nowrap transition"><i class="fa-solid fa-screwdriver-wrench mr-2"></i>Mode Maintenance</button>
                         <button onclick="pindahTabAdmin('tab-activity-log')" id="btn-tab-activity-log" class="admin-tab-btn px-5 py-3 font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer flex items-center whitespace-nowrap transition admin-only">
                             <i class="fa-solid fa-clock-rotate-left mr-2"></i> Log Aktivitas Sistem
@@ -901,11 +901,11 @@
                                         <button type="button" onclick="revokeSelectedAdminPermission()" class="rounded-xl bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/30 px-4 py-2.5 text-xs font-bold text-rose-300">Cabut izin terpilih</button>
                                         <button type="button" onclick="loadAccessControlPanel()" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2.5 text-xs font-semibold text-slate-200">Muat ulang</button>
                                     </div>
-                                    <p class="text-[11px] text-slate-500">Administrator dapat memberikan atau mencabut seluruh izin operasional Admin. Developer dapat mengelola seluruh izin dan peran. Pengaturan global/teknis tetap khusus Developer.</p>
+                                    <p class="text-[11px] text-slate-500">Administrator dapat memberikan atau mencabut seluruh izin operasional Admin. Developer dapat mengelola seluruh izin dan peran. Pengaturan Tampilan/Logo, Database, dan Mode Maintenance tetap khusus Developer. Backup/Restore dapat digunakan Administrator.</p>
                                 </div>
                                 <div id="developer-role-tools" class="hidden rounded-2xl border border-slate-800 bg-slate-950/50 p-4 space-y-3">
                                     <h4 class="font-bold text-sm text-white">Tetapkan peran Administrator</h4>
-                                    <p class="text-xs text-slate-400">Hanya Developer yang dapat mengangkat atau menurunkan akun Administrator. Administrator memiliki kewenangan operasional setara Developer, tetapi tidak dapat mengakses pengaturan tampilan/logo, database, backup/restore, atau mode maintenance.</p>
+                                    <p class="text-xs text-slate-400">Hanya Developer yang dapat mengangkat atau menurunkan akun Administrator. Administrator memiliki kewenangan setara Developer untuk seluruh fitur operasional, termasuk Backup/Restore, tetapi tidak dapat mengakses Pengaturan Tampilan/Logo, Database, dan Mode Maintenance.</p>
                                     <label class="block text-xs text-slate-400">Akun Admin</label>
                                     <select id="access-role-target" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-sm text-white">
                                         <option value="">Pilih akun</option>
@@ -3596,6 +3596,7 @@
             badgeRole.innerText = currentUser.role.toUpperCase();
             userGreeting.innerText = `Halo, ${currentUser.name}`;
             document.querySelectorAll('.developer-only').forEach(el => el.classList.toggle('hidden', !isDeveloper()));
+            document.querySelectorAll('.admin-or-developer-only').forEach(el => el.classList.toggle('hidden', !isAdminOrDeveloper()));
             document.querySelectorAll('.access-control-only').forEach(el => el.classList.toggle('hidden', !canOpenAccessControl()));
             const cloudBadge = document.getElementById('cloudStatusBadge');
             if (cloudBadge) {
@@ -4831,7 +4832,8 @@
         function pindahTabAdmin(tabId) {
             if (tabId === 'tab-access-control' && !canOpenAccessControl()) { showModal('Menu Hak Akses hanya tersedia untuk Developer, Administrator, dan Admin.', 'Akses Ditolak'); return; }
             if (tabId === 'tab-ui-settings' && !requireDeveloper('Menu Tampilan & Logo hanya tersedia untuk Developer.')) return;
-            if (['tab-maintenance-settings','tab-database-settings','tab-backup-settings'].includes(tabId) && !requireDeveloper('Panel ini hanya tersedia untuk Developer.')) return;
+            if (['tab-maintenance-settings','tab-database-settings'].includes(tabId) && !requireDeveloper('Panel ini hanya tersedia untuk Developer.')) return;
+            if (tabId === 'tab-backup-settings' && !isAdminOrDeveloper()) { showModal('Backup/Restore hanya tersedia untuk Administrator dan Developer.', 'Akses Ditolak'); return; }
             if (tabId === 'tab-payment-settings' && !isAdminOrDeveloper()) { showModal('Pengaturan pembayaran hanya tersedia untuk Admin dan Developer.', 'Akses Ditolak'); return; }
             if (tabId === 'tab-ui-settings' || tabId === 'tab-maintenance-settings') {
                 const settings = safeParseLocalStorage('jimpitan_ui_settings', {});
