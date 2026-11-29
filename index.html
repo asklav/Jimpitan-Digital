@@ -5009,12 +5009,17 @@
                 const roleBadge = `<div class="flex flex-col items-start gap-1"><span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(String(u.role || 'warga').toUpperCase())}</span>${u.authUid ? `<span class="px-2 py-0.5 rounded text-[9px] font-semibold ${u.accountActive === false ? 'bg-rose-500/10 text-rose-400 border border-rose-500/30' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'}">${u.accountActive === false ? 'AKUN NONAKTIF' : 'AKUN AKTIF'}</span>` : ''}</div>`;
 
                 let actionTd = '';
-                if (isAdmin && String(u.role || '').toLowerCase() !== 'developer') {
+                const targetRole = String(u.role || 'warga').toLowerCase();
+                const canDeleteThisMember = (isDeveloper() || isAdministrator()) &&
+                    targetRole !== 'developer' &&
+                    (isDeveloper() || targetRole !== 'administrator');
+                if (isAdmin && targetRole !== 'developer') {
                     actionTd = `
                         <td class="p-4 text-center">
                             <div class="flex flex-wrap justify-center gap-1.5">
                             <button onclick="openMemberRoleEditor(decodeURIComponent('${encodeURIComponent(String(u.id))}'))" class="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/20 cursor-pointer" title="Edit data anggota"><i class="fa-solid fa-user-pen"></i><span>Edit</span></button>
                             <button onclick="resetMemberSetoran(decodeURIComponent('${encodeURIComponent(String(u.id))}'))" class="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer" title="Reset status setoran hari ini"><i class="fa-solid fa-rotate-left"></i><span>Reset Setoran</span></button>
+                            ${canDeleteThisMember ? `<button onclick="deleteUser(decodeURIComponent('${encodeURIComponent(String(u.id))}'))" class="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/20 cursor-pointer" title="Hapus anggota"><i class="fa-solid fa-trash-can"></i><span>Hapus</span></button>` : ''}
                         </div>
                         </td>
                     `;
@@ -5217,8 +5222,8 @@
         }
 
         async function deleteUser(userId) {
-            if (!currentUser || !isAdminOrDeveloper()) {
-                showModal('Hanya admin yang dapat menghapus data anggota.', 'Akses Ditolak');
+            if (!currentUser || !(isDeveloper() || isAdministrator())) {
+                showModal('Penghapusan anggota hanya dapat dilakukan oleh Developer atau Administrator.', 'Akses Ditolak');
                 return;
             }
             const idx = db.users.findIndex(u => String(u.id) === String(userId) || (String(userId).trim() !== '' && Number.isFinite(Number(userId)) && Number.isFinite(Number(u.id)) && Number(u.id) === Number(userId)));
@@ -5227,8 +5232,13 @@
                 return;
             }
             const target = db.users[idx];
-            if (String(target.role || '').toLowerCase() === 'developer') {
+            const targetRole = String(target.role || 'warga').toLowerCase();
+            if (targetRole === 'developer') {
                 showModal('Akun Developer dilindungi dan tidak dapat dihapus dari menu anggota.', 'Aksi Ditolak');
+                return;
+            }
+            if (isAdministrator() && targetRole === 'administrator') {
+                showModal('Administrator tidak dapat menghapus akun Administrator lain. Tindakan ini hanya dapat dilakukan oleh Developer.', 'Aksi Ditolak');
                 return;
             }
             const targetEmail = String(target.email || target.username || '').trim().toLowerCase();
