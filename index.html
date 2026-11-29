@@ -2035,7 +2035,7 @@
         }
 
         async function runCloudSync(roleLabel) {
-            if (!supabaseConfig || !supabaseAuthSession || !currentUser || !['admin','developer'].includes(currentUser.role)) {
+            if (!supabaseConfig || !supabaseAuthSession || !currentUser || !isAdminOrDeveloper()) {
                 lastCloudSyncError = new Error('Sinkronisasi tidak dapat dijalankan: konfigurasi Supabase atau sesi admin tidak tersedia.');
                 return false;
             }
@@ -2777,28 +2777,52 @@
             }
             try {
                 const row = await fetchCloudState();
+                // Simpan daftar anggota terakhir yang berhasil ditampilkan. Snapshot app_state
+                // kadang tidak memuat daftar terbaru dari jimpitan_warga_status; jangan biarkan
+                // penggantian snapshot membuat Panel Anggota berkedip kosong.
+                const lastKnownMembers = Array.isArray(db.users) ? db.users.slice() : [];
+                let snapshotReplaced = false;
                 if (row && row.updated_at !== lastCloudUpdatedAt) {
                     if (!localDirty) {
                         replaceLocalDbFromCloud(row.payload);
                         lastCloudUpdatedAt = row.updated_at;
-                        if (currentUser) renderDashboardData();
+                        snapshotReplaced = true;
                     }
                 }
-                await refreshWargaStatusFromSupabase();
+                let memberRefreshFailed = false;
+                try {
+                    await refreshWargaStatusFromSupabase();
+                    const hasKnownMembers = lastKnownMembers.some(u => String(u.role || 'warga').toLowerCase() === 'warga');
+                    const hasLoadedMembers = Array.isArray(db.users) && db.users.some(u => String(u.role || 'warga').toLowerCase() === 'warga');
+                    // Respons kosong sesaat (misalnya akibat kebijakan baca/RLS) tidak boleh
+                    // menghapus daftar anggota yang sebelumnya sudah berhasil dimuat.
+                    if (snapshotReplaced && hasKnownMembers && !hasLoadedMembers) {
+                        db.users = lastKnownMembers;
+                        memberRefreshFailed = true;
+                        try { localStorage.setItem('jimpitan_db', JSON.stringify(db)); } catch (_) {}
+                    }
+                } catch (memberErr) {
+                    memberRefreshFailed = true;
+                    // Jika data anggota gagal dibaca sesaat, pulihkan daftar terakhir yang
+                    // diketahui baik. Kegagalan baca tidak boleh dianggap sebagai data kosong.
+                    if (snapshotReplaced) {
+                        db.users = lastKnownMembers;
+                        try { localStorage.setItem('jimpitan_db', JSON.stringify(db)); } catch (_) {}
+                    }
+                    console.warn('Daftar anggota belum dapat diperbarui; data tampilan sebelumnya dipertahankan:', memberErr);
+                }
                 try {
                     await refreshAdminPetugasTransactions();
                 } catch (txErr) {
                     console.warn('Transaksi petugas belum dapat dimuat ke dashboard admin:', txErr);
-                    updateCloudStatusUI(true, 'Online · transaksi petugas perlu izin SELECT');
                 }
-                // Render ulang setelah tabel sumber (status warga dan transaksi petugas)
-                // selesai dibaca, bukan hanya setelah snapshot app_state berubah.
+                // Render hanya setelah proses pemuatan anggota selesai atau daftar lama dipulihkan.
                 if (currentUser && typeof renderDashboardData === 'function') renderDashboardData();
                 isCloudActive = true;
                 cloudPollFailureCount = 0;
-                if (!String(document.getElementById('cloudStatusText')?.innerText || '').includes('perlu izin')) {
-                    updateCloudStatusUI(true, 'Supabase Online');
-                }
+                updateCloudStatusUI(true, memberRefreshFailed
+                    ? 'Online · daftar anggota memakai data terakhir'
+                    : 'Supabase Online');
             } catch (err) {
                 cloudPollFailureCount++;
                 // Satu kegagalan request sesaat tidak langsung mengubah indikator Online/Offline.
