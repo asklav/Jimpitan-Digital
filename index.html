@@ -2367,30 +2367,38 @@
             const members = await restRequest('jimpitan_petugas_members', 'select=member_id,username,display_name,address,daily_nominal,status,last_paid_date,is_active&is_active=eq.true&order=display_name.asc');
             const txs = await restRequest('jimpitan_petugas_transactions', 'user_id=eq.' + encodeURIComponent(String(supabaseAuthSession.user?.id || currentUser.authUid || '')) + '&select=client_id,user_id,member_id,display_name,address,amount,date_time,processed_by,created_at&order=created_at.desc');
             const pending = getPetugasPendingQueue();
-            applyingCloudData = true;
-            try {
-                db.users = (Array.isArray(members) ? members : []).map(m => ({
-                    id: String(m.member_id), memberId: String(m.member_id), username: m.username || String(m.member_id),
-                    name: m.display_name || 'Warga', role: 'warga', address: m.address || '',
-                    dailyNominal: Number(m.daily_nominal || 2000), status: m.status || 'Kosong', lastPaidDate: m.last_paid_date || null,
-                    isActive: m.is_active !== false
-                }));
-                const remoteItems = (Array.isArray(txs) ? txs : []).map(petugasTransactionToLocal);
-                const remoteIds = new Set(remoteItems.map(x => String(x.id)));
-                const pendingItems = pending.filter(x => !remoteIds.has(String(x.client_id || x.id))).map(x => x.localRecord || petugasTransactionToLocal(x));
-                db.jimpitan = [...remoteItems, ...pendingItems].sort((a,b) => String(a.dateTime).localeCompare(String(b.dateTime)));
-                const today = getTodayDateString();
-                db.users.forEach(u => {
-                    const hasToday = db.jimpitan.some(tx => tx.type === 'Masuk' && String(tx.userId ?? tx.memberId ?? '') === String(u.id) && getRecordDateString(tx) === today);
-                    if (hasToday) { u.status = 'Terisi'; u.lastPaidDate = today; }
-                });
-                if (!Array.isArray(db.resetRequests)) db.resetRequests = [];
-                if (!Array.isArray(db.activities)) db.activities = [];
-                localStorage.setItem('jimpitan_db', JSON.stringify(db));
-            } finally { applyingCloudData = false; }
+            const nextUsers = (Array.isArray(members) ? members : []).map(m => ({
+                id: String(m.member_id), memberId: String(m.member_id), username: m.username || String(m.member_id),
+                name: m.display_name || 'Warga', role: 'warga', address: m.address || '',
+                dailyNominal: Number(m.daily_nominal || 2000), status: m.status || 'Kosong', lastPaidDate: m.last_paid_date || null,
+                isActive: m.is_active !== false
+            }));
+            const remoteItems = (Array.isArray(txs) ? txs : []).map(petugasTransactionToLocal);
+            const remoteIds = new Set(remoteItems.map(x => String(x.id)));
+            const pendingItems = pending.filter(x => !remoteIds.has(String(x.client_id || x.id))).map(x => x.localRecord || petugasTransactionToLocal(x));
+            const nextJimpitan = [...remoteItems, ...pendingItems].sort((a,b) => String(a.dateTime).localeCompare(String(b.dateTime)));
+            const today = getTodayDateString();
+            nextUsers.forEach(u => {
+                const hasToday = nextJimpitan.some(tx => tx.type === 'Masuk' && String(tx.userId ?? tx.memberId ?? '') === String(u.id) && getRecordDateString(tx) === today);
+                if (hasToday) { u.status = 'Terisi'; u.lastPaidDate = today; }
+            });
+            const userSignature = list => JSON.stringify((list || []).map(u => [u.id, u.memberId, u.username, u.name, u.role, u.address, u.dailyNominal, u.status, u.lastPaidDate, u.isActive]));
+            const txSignature = list => JSON.stringify((list || []).map(tx => [tx.id, tx.userId, tx.memberId, tx.name, tx.amount, tx.type, tx.dateTime, tx.paymentMode, tx.paymentDays, tx.processedBy]));
+            const changed = userSignature(db.users) !== userSignature(nextUsers) || txSignature(db.jimpitan) !== txSignature(nextJimpitan);
+            if (changed) {
+                applyingCloudData = true;
+                try {
+                    db.users = nextUsers;
+                    db.jimpitan = nextJimpitan;
+                    if (!Array.isArray(db.resetRequests)) db.resetRequests = [];
+                    if (!Array.isArray(db.activities)) db.activities = [];
+                    localStorage.setItem('jimpitan_db', JSON.stringify(db));
+                } finally { applyingCloudData = false; }
+                if (typeof renderDashboardData === 'function' && currentUser) renderDashboardData();
+            }
             isCloudActive = true;
             updateCloudStatusUI(true, pending.length ? 'Online — ada setoran menunggu sinkronisasi' : 'Supabase Online (Petugas)');
-            if (typeof renderDashboardData === 'function' && currentUser) { renderDashboardData(); }
+            return changed;
         }
 
         // Pastikan semua transaksi cloud memakai ID kanonis dari jimpitan_warga_status.
@@ -2577,6 +2585,12 @@
             }
         }
 
+        function setTextIfChanged(element, value) {
+            if (!element) return;
+            const next = String(value);
+            if (element.textContent !== next) element.textContent = next;
+        }
+
         function applySharedSummary(summary) {
             if (!summary || typeof summary !== 'object') return;
             sharedDashboardSummary = summary;
@@ -2585,24 +2599,30 @@
             const keluarEl = document.getElementById('stat-total-keluar');
             const saldoEl = document.getElementById('stat-saldo-akhir');
             const wargaEl = document.getElementById('stat-total-warga');
-            if (masukEl && summary.total_masuk != null) masukEl.innerText = money(summary.total_masuk);
-            if (keluarEl && summary.total_keluar != null) keluarEl.innerText = money(summary.total_keluar);
-            if (saldoEl && summary.total_saldo != null) saldoEl.innerText = money(summary.total_saldo);
-            if (wargaEl) wargaEl.innerText = summary.jumlah_warga != null
+            if (masukEl && summary.total_masuk != null) setTextIfChanged(masukEl, money(summary.total_masuk));
+            if (keluarEl && summary.total_keluar != null) setTextIfChanged(keluarEl, money(summary.total_keluar));
+            if (saldoEl && summary.total_saldo != null) setTextIfChanged(saldoEl, money(summary.total_saldo));
+            if (wargaEl) setTextIfChanged(wargaEl, summary.jumlah_warga != null
                 ? Number(summary.jumlah_warga).toLocaleString('id-ID')
-                : '—';
+                : '—');
 
             const own = summary.warga_sendiri;
-            if (own && currentUser && ['admin', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase())) {
-                currentUser.status = own.status || currentUser.status;
-                currentUser.lastPaidDate = own.last_paid_date || currentUser.lastPaidDate;
-                currentUser.memberId = String(own.member_id || currentUser.memberId || currentUser.id || '');
+            if (own && currentUser && ['admin', 'administrator', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase())) {
+                let ownChanged = false;
+                const nextStatus = own.status || currentUser.status;
+                const nextPaidDate = own.last_paid_date || currentUser.lastPaidDate;
+                const nextMemberId = String(own.member_id || currentUser.memberId || currentUser.id || '');
+                if (currentUser.status !== nextStatus) { currentUser.status = nextStatus; ownChanged = true; }
+                if (currentUser.lastPaidDate !== nextPaidDate) { currentUser.lastPaidDate = nextPaidDate; ownChanged = true; }
+                if (currentUser.memberId !== nextMemberId) { currentUser.memberId = nextMemberId; ownChanged = true; }
                 const ownLocal = (db.users || []).find(u => String(u.memberId || u.member_id || u.id) === String(own.member_id));
                 if (ownLocal) {
-                    ownLocal.status = own.status || ownLocal.status;
-                    ownLocal.lastPaidDate = own.last_paid_date || ownLocal.lastPaidDate;
+                    if (ownLocal.status !== nextStatus) { ownLocal.status = nextStatus; ownChanged = true; }
+                    if (ownLocal.lastPaidDate !== nextPaidDate) { ownLocal.lastPaidDate = nextPaidDate; ownChanged = true; }
                 }
-                try { localStorage.setItem('jimpitan_current_user', JSON.stringify(currentUser)); } catch (_) {}
+                if (ownChanged) {
+                    try { localStorage.setItem('jimpitan_current_user', JSON.stringify(currentUser)); } catch (_) {}
+                }
             }
 
             const events = Array.isArray(summary.transaksi_terbaru) ? summary.transaksi_terbaru : [];
@@ -2669,12 +2689,12 @@
                     if (!Number.isFinite(count) || count < 0) throw new Error('RPC total warga mengembalikan angka yang tidak valid.');
                     applySharedSummary({ ...(sharedDashboardSummary || {}), jumlah_warga: count });
                     const wargaEl = document.getElementById('stat-total-warga');
-                    if (wargaEl) wargaEl.innerText = count.toLocaleString('id-ID');
+                    if (wargaEl) setTextIfChanged(wargaEl, count.toLocaleString('id-ID'));
                     console.info('Total warga global berhasil dimuat:', count);
                 } catch (countFallbackErr) {
                     console.error('RPC total warga juga gagal. Periksa apakah SQL dijalankan pada proyek Supabase yang sama dan role authenticated diberi EXECUTE:', countFallbackErr);
                     const wargaEl = document.getElementById('stat-total-warga');
-                    if (wargaEl) wargaEl.innerText = '—';
+                    if (wargaEl) setTextIfChanged(wargaEl, '—');
                 }
                 // Fallback khusus warga: verifikasi koneksi nyata melalui baris status milik sendiri.
                 // Kegagalan RPC ringkasan tidak boleh otomatis membuat koneksi server terbaca offline.
@@ -2715,6 +2735,7 @@
             );
             if (!Array.isArray(rows)) throw new Error('Respons jimpitan_warga_status bukan daftar.');
             if (!Array.isArray(db.users)) db.users = [];
+            let changed = false;
             for (const row of rows) {
                 if (row.member_id == null || String(row.member_id).trim() === '') continue;
                 const memberId = String(row.member_id).trim();
@@ -2739,16 +2760,20 @@
                         status: row.status || 'Kosong', lastPaidDate: row.last_paid_date || null
                     };
                     db.users.push(user);
+                    changed = true;
                 } else {
+                    const before = JSON.stringify([user.memberId, user.name, user.address, user.dailyNominal, user.status, user.lastPaidDate]);
                     user.memberId = memberId;
                     user.name = row.display_name || user.name || 'Warga';
                     user.address = row.address || user.address || '';
                     user.dailyNominal = Number(row.daily_nominal || user.dailyNominal || 2000);
                     if (row.status) user.status = row.status;
                     user.lastPaidDate = row.last_paid_date || null;
+                    if (before !== JSON.stringify([user.memberId, user.name, user.address, user.dailyNominal, user.status, user.lastPaidDate])) changed = true;
                 }
             }
-            if (typeof renderUserTable === 'function') renderUserTable();
+            if (changed && typeof renderUserTable === 'function') renderUserTable();
+            return changed;
         }
 
         // Baca transaksi petugas dari tabel sumber untuk dashboard administrator.
@@ -2761,6 +2786,7 @@
             );
             if (!Array.isArray(rows)) throw new Error('Data transaksi petugas dari server bukan daftar.');
             if (!Array.isArray(db.jimpitan)) db.jimpitan = [];
+            const beforeSignature = JSON.stringify(db.jimpitan.map(tx => [tx.id, tx.clientId, tx.client_id, tx.type, tx.amount, tx.dateTime, tx.name, tx.processedBy]));
             const deletedIds = new Set((Array.isArray(db.deletedJimpitanIds) ? db.deletedJimpitanIds : []).map(v => String(v)));
             // Tombstone dicek terhadap client_id SEBELUM transaksi sumber dimasukkan kembali.
             // Inilah jalur yang sebelumnya membuat transaksi terhapus muncul lagi setiap polling.
@@ -2783,10 +2809,16 @@
                 db.jimpitan.push(tx);
             });
             db.jimpitan.sort((a, b) => String(a.dateTime || '').localeCompare(String(b.dateTime || '')));
-            // Hasil baca sumber server hanya disimpan lokal; jangan menandai snapshot admin dirty.
-            applyingCloudData = true;
-            try { localStorage.setItem('jimpitan_db', JSON.stringify(db)); }
-            finally { applyingCloudData = false; }
+            const afterSignature = JSON.stringify(db.jimpitan.map(tx => [tx.id, tx.clientId, tx.client_id, tx.type, tx.amount, tx.dateTime, tx.name, tx.processedBy]));
+            const changed = beforeSignature !== afterSignature;
+            // Hasil baca sumber server hanya disimpan lokal bila ada perubahan;
+            // jangan menulis ulang localStorage pada setiap polling yang hasilnya sama.
+            if (changed) {
+                applyingCloudData = true;
+                try { localStorage.setItem('jimpitan_db', JSON.stringify(db)); }
+                finally { applyingCloudData = false; }
+            }
+            return changed;
         }
 
         async function pollCloudData() {
@@ -2836,8 +2868,9 @@
                     }
                 }
                 let memberRefreshFailed = false;
+                let memberRefreshChanged = false;
                 try {
-                    await refreshWargaStatusFromSupabase();
+                    memberRefreshChanged = await refreshWargaStatusFromSupabase();
                     const hasKnownMembers = lastKnownMembers.some(u => String(u.role || 'warga').toLowerCase() === 'warga');
                     const hasLoadedMembers = Array.isArray(db.users) && db.users.some(u => String(u.role || 'warga').toLowerCase() === 'warga');
                     // Respons kosong sesaat (misalnya akibat kebijakan baca/RLS) tidak boleh
@@ -2857,13 +2890,17 @@
                     }
                     console.warn('Daftar anggota belum dapat diperbarui; data tampilan sebelumnya dipertahankan:', memberErr);
                 }
+                let petugasTransactionsChanged = false;
                 try {
-                    await refreshAdminPetugasTransactions();
+                    petugasTransactionsChanged = await refreshAdminPetugasTransactions();
                 } catch (txErr) {
                     console.warn('Transaksi petugas belum dapat dimuat ke dashboard admin:', txErr);
                 }
-                // Render hanya setelah proses pemuatan anggota selesai atau daftar lama dipulihkan.
-                if (currentUser && typeof renderDashboardData === 'function') renderDashboardData();
+                // Render hanya jika snapshot, daftar anggota, atau transaksi benar-benar berubah.
+                // Polling normal tanpa perubahan tidak menyentuh DOM sehingga layar tetap stabil.
+                if (snapshotReplaced && !memberRefreshChanged && typeof renderUserTable === 'function') renderUserTable();
+                if (currentUser && (snapshotReplaced || memberRefreshChanged || petugasTransactionsChanged)
+                    && typeof renderDashboardData === 'function') renderDashboardData();
                 isCloudActive = true;
                 cloudPollFailureCount = 0;
                 updateCloudStatusUI(true, memberRefreshFailed
@@ -2889,10 +2926,11 @@
             if (cloudPollTimer) clearInterval(cloudPollTimer);
             if (supabaseConfig && supabaseAuthSession && currentUser) {
                 pollCloudData();
-                // Perbarui lebih cepat saat aplikasi terlihat; kurangi request saat tab latar.
+                // Sinkronisasi senyap: polling berkala tanpa render DOM bila data tidak berubah.
+                // Interval 5 detik mengurangi beban request sekaligus menjaga data tetap segar.
                 cloudPollTimer = setInterval(() => {
                     if (navigator.onLine && currentUser && document.visibilityState === 'visible') pollCloudData();
-                }, 3000);
+                }, 5000);
             } else updateCloudStatusUI(false, 'Offline Mode');
         }
 
@@ -3786,34 +3824,34 @@
                     && u.isActive !== false && u.accountActive !== false)
                 .map(u => String(u.memberId || u.member_id || u.authUid || u.id || '').trim())
                 .filter(Boolean)).size;
-            document.getElementById('stat-total-masuk').innerText = `Rp ${totalMasuk.toLocaleString('id-ID')}`;
-            document.getElementById('stat-total-keluar').innerText = `Rp ${totalKeluar.toLocaleString('id-ID')}`;
-            document.getElementById('stat-saldo-akhir').innerText = `Rp ${saldoAkhir.toLocaleString('id-ID')}`;
-            document.getElementById('stat-total-warga').innerText = wargaLokal.toLocaleString('id-ID');
+            setTextIfChanged(document.getElementById('stat-total-masuk'), `Rp ${totalMasuk.toLocaleString('id-ID')}`);
+            setTextIfChanged(document.getElementById('stat-total-keluar'), `Rp ${totalKeluar.toLocaleString('id-ID')}`);
+            setTextIfChanged(document.getElementById('stat-saldo-akhir'), `Rp ${saldoAkhir.toLocaleString('id-ID')}`);
+            setTextIfChanged(document.getElementById('stat-total-warga'), wargaLokal.toLocaleString('id-ID'));
 
             // Saat online, angka resmi dari RPC Supabase dipakai untuk semua peran.
             // Data rinci lokal tetap dibatasi sesuai hak akses masing-masing peran.
             if (sharedDashboardSummary && supabaseAuthSession && currentUser && navigator.onLine) {
                 const summary = sharedDashboardSummary;
                 const money = value => 'Rp ' + (Number(value) || 0).toLocaleString('id-ID');
-                if (summary.total_masuk != null) document.getElementById('stat-total-masuk').innerText = money(summary.total_masuk);
-                if (summary.total_keluar != null) document.getElementById('stat-total-keluar').innerText = money(summary.total_keluar);
-                if (summary.total_saldo != null) document.getElementById('stat-saldo-akhir').innerText = money(summary.total_saldo);
+                if (summary.total_masuk != null) setTextIfChanged(document.getElementById('stat-total-masuk'), money(summary.total_masuk));
+                if (summary.total_keluar != null) setTextIfChanged(document.getElementById('stat-total-keluar'), money(summary.total_keluar));
+                if (summary.total_saldo != null) setTextIfChanged(document.getElementById('stat-saldo-akhir'), money(summary.total_saldo));
                 // Jangan biarkan angka ringkasan cloud yang sudah kedaluwarsa menimpa
                 // jumlah warga lokal setelah admin menambah/mengubah anggota dan sinkronisasi belum selesai.
                 if (summary.jumlah_warga != null && !(isAdminOrDeveloper() && localDirty)) {
-                    document.getElementById('stat-total-warga').innerText = Number(summary.jumlah_warga).toLocaleString('id-ID');
+                    setTextIfChanged(document.getElementById('stat-total-warga'), Number(summary.jumlah_warga).toLocaleString('id-ID'));
                 } else if (summary.jumlah_warga == null) {
                     // Online tetapi total global belum berhasil diverifikasi: jangan tampilkan
                     // hitungan lokal per akun yang bisa membuat warga melihat angka 1.
-                    document.getElementById('stat-total-warga').innerText = '—';
+                    setTextIfChanged(document.getElementById('stat-total-warga'), '—');
                 } else {
                     const latestWargaCount = new Set((db.users || [])
                         .filter(u => ['admin', 'petugas', 'warga'].includes(String(u.role || 'warga').toLowerCase())
                             && u.isActive !== false && u.accountActive !== false)
                         .map(u => String(u.memberId || u.member_id || u.authUid || u.id || '').trim())
                         .filter(Boolean)).size;
-                    document.getElementById('stat-total-warga').innerText = latestWargaCount.toLocaleString('id-ID');
+                    setTextIfChanged(document.getElementById('stat-total-warga'), latestWargaCount.toLocaleString('id-ID'));
                 }
             }
 
@@ -4396,6 +4434,7 @@
 
         // --- JADWAL PETUGAS PENGAMBILAN JIMPITAN: berulang + rolling ---
         let petugasScheduleCache = [];
+        let myPetugasScheduleRenderedSignature = null;
         let myPetugasCalendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
         let myPetugasCalendarSelectedDate = scheduleLocalDate(new Date());
 
@@ -4718,6 +4757,9 @@
                 if (role === 'petugas' && uid) {
                     notifyPetugasScheduleChanges(rows.filter(row => String(row.assigned_user_id || '') === uid));
                 }
+                const scheduleSignature = JSON.stringify(rows);
+                if (scheduleSignature === myPetugasScheduleRenderedSignature) return;
+                myPetugasScheduleRenderedSignature = scheduleSignature;
                 petugasScheduleCache = rows;
                 if (!rows.length) {
                     list.innerHTML = '<p class="text-slate-500 text-[11px]">Belum ada jadwal pengambilan jimpitan yang dibuat administrator.</p>';
