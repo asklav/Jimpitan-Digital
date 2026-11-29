@@ -1286,13 +1286,16 @@
         // Global State & User Current
         // Administrator setara Developer untuk operasional, tetapi pengaturan global/teknis tetap khusus Developer.
         // Admin dapat melihat permohonan pendaftaran, tetapi tidak memiliki kewenangan memutuskan persetujuan.
-        function isDeveloper() { return !!currentUser && String(currentUser.role || '').toLowerCase() === 'developer'; }
-        function isAdminOrDeveloper() { return !!currentUser && ['admin', 'administrator', 'developer'].includes(String(currentUser.role || '').toLowerCase()); }
-        function isAdministrator() { return !!currentUser && String(currentUser.role || '').toLowerCase() === 'administrator'; }
+        // Normalisasi role agar variasi huruf besar/kecil atau spasi dari profil cloud
+        // tidak menyebabkan dashboard Administrator kehilangan panel persetujuan.
+        function getCurrentRole() { return String(currentUser?.role || '').trim().toLowerCase(); }
+        function isDeveloper() { return !!currentUser && getCurrentRole() === 'developer'; }
+        function isAdminOrDeveloper() { return !!currentUser && ['admin', 'administrator', 'developer'].includes(getCurrentRole()); }
+        function isAdministrator() { return !!currentUser && getCurrentRole() === 'administrator'; }
         function canApproveRegistration() { return isDeveloper() || isAdministrator(); }
-        function canOpenAccessControl() { return !!currentUser && ['developer', 'administrator', 'admin'].includes(String(currentUser.role || '').toLowerCase()); }
+        function canOpenAccessControl() { return !!currentUser && ['developer', 'administrator', 'admin'].includes(getCurrentRole()); }
         // Administrator dan Developer menjalankan seluruh fungsi operasional Admin; hak teknis tetap dipisahkan.
-        function isPetugasOrDeveloper() { return !!currentUser && ['petugas', 'developer', 'administrator'].includes(String(currentUser.role || '').toLowerCase()); }
+        function isPetugasOrDeveloper() { return !!currentUser && ['petugas', 'developer', 'administrator'].includes(getCurrentRole()); }
         function requireDeveloper(message = 'Pengaturan teknis hanya dapat diakses akun Developer.') {
             if (isDeveloper()) return true;
             showModal(message, 'Akses Ditolak');
@@ -3630,7 +3633,15 @@
                 petugasSchedulePollTimer = null;
             }
             const approvalPanel = document.getElementById('registration-approval-panel');
-            if (approvalPanel) { approvalPanel.classList.toggle('hidden', !isAdmin); if (isAdmin) { loadRegistrationRequests(); syncRegisteredProfilesToMembers(); } }
+            const canViewRegistrationRequests = isAdminOrDeveloper();
+            if (approvalPanel) {
+                approvalPanel.classList.toggle('hidden', !canViewRegistrationRequests);
+                if (canViewRegistrationRequests) {
+                    loadRegistrationRequests();
+                    // Sinkronisasi profil berjalan terpisah; kegagalannya tidak menyembunyikan panel.
+                    syncRegisteredProfilesToMembers().catch(err => console.warn('Sinkronisasi profil setelah dashboard dibuka gagal:', err));
+                }
+            }
 
             if (isAdminOrPetugas) {
                 if (isAdmin) adminBtnContainer.classList.remove('hidden'); else adminBtnContainer.classList.add('hidden');
