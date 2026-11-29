@@ -820,15 +820,13 @@
                             <div class="flex items-center gap-3 border-b border-slate-800 pb-4">
                                 <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center"><i class="fa-solid fa-calendar-check text-xl"></i></div>
                                 <div><h3 class="text-lg font-bold text-white">Penjadwalan Petugas Pengambilan Jimpitan</h3>
-                                <p class="text-xs text-slate-400">Atur tanggal, jam, wilayah, dan petugas yang bertugas mengambil jimpitan.</p></div>
+                                <p class="text-xs text-slate-400">Atur tanggal pengambilan, wilayah, dan petugas yang bertugas mengambil jimpitan.</p></div>
                             </div>
                             <form id="petugas-schedule-form" onsubmit="savePetugasSchedule(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div><label class="block text-xs text-slate-400 mb-1">Tanggal Mulai Pengambilan</label><input id="schedule-date" type="date" required class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
                                 <div><label class="block text-xs text-slate-400 mb-1">Petugas Awal</label><select id="schedule-officer" required class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-sm text-white"><option value="">Pilih petugas</option></select></div>
                                 <div><label class="block text-xs text-slate-400 mb-1">Pola Penjadwalan</label><select id="schedule-frequency" onchange="toggleScheduleRepeatFields()" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-sm text-white"><option value="once">Satu kali saja</option><option value="daily">Setiap hari</option><option value="weekly:1">Satu minggu sekali</option><option value="weekly:2">Dua minggu sekali</option><option value="weekly:3">Tiga minggu sekali</option><option value="weekly:4">Empat minggu sekali</option><option value="weekly:6">Enam minggu sekali</option><option value="weekly:8">Delapan minggu sekali</option><option value="weekly:12">Dua belas minggu sekali</option><option value="monthly">Bulanan (tanggal yang sama)</option></select></div>
                                 <div id="schedule-repeat-until-wrap" class="hidden"><label class="block text-xs text-slate-400 mb-1">Jadwalkan sampai tanggal</label><input id="schedule-repeat-until" type="date" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-sm text-white"><p class="text-[10px] text-slate-500 mt-1">Maksimal 1 tahun dari tanggal mulai.</p></div>
-                                <div><label class="block text-xs text-slate-400 mb-1">Jam Mulai</label><input id="schedule-start" type="time" required value="18:00" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
-                                <div><label class="block text-xs text-slate-400 mb-1">Jam Selesai</label><input id="schedule-end" type="time" required value="20:00" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
                                 <div class="sm:col-span-2"><label class="block text-xs text-slate-400 mb-1">Wilayah / Rute Pengambilan</label><input id="schedule-area" type="text" required maxlength="180" placeholder="Contoh: RT 03 / Blok A dan B" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
                                 <div class="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950/70 p-3"><label class="flex items-start gap-2 text-xs text-slate-200"><input id="schedule-rolling" type="checkbox" class="mt-0.5 accent-emerald-500"><span><b>Aktifkan rolling petugas</b><span class="block text-[10px] text-slate-500 mt-1">Petugas bergiliran otomatis pada setiap tanggal jadwal, dimulai dari Petugas Awal lalu mengikuti daftar petugas aktif.</span></span></label></div>
                                 <div class="sm:col-span-2"><label class="block text-xs text-slate-400 mb-1">Catatan (opsional)</label><textarea id="schedule-notes" maxlength="500" rows="2" placeholder="Catatan pembagian tugas atau informasi warga" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-sm text-white"></textarea></div>
@@ -839,7 +837,7 @@
                             </form>
                             <div class="overflow-x-auto rounded-xl border border-slate-800">
                                 <table class="w-full min-w-[720px] text-left text-xs">
-                                    <thead class="bg-slate-950 text-slate-400 uppercase"><tr><th class="p-3">Tanggal & Jam</th><th class="p-3">Petugas</th><th class="p-3">Wilayah / Rute</th><th class="p-3">Pola</th><th class="p-3">Status</th><th class="p-3">Aksi</th></tr></thead>
+                                    <thead class="bg-slate-950 text-slate-400 uppercase"><tr><th class="p-3">Tanggal</th><th class="p-3">Petugas</th><th class="p-3">Wilayah / Rute</th><th class="p-3">Pola</th><th class="p-3">Status</th><th class="p-3">Aksi</th></tr></thead>
                                     <tbody id="admin-petugas-schedule-list" class="divide-y divide-slate-800"><tr><td colspan="6" class="p-4 text-center text-slate-500">Jadwal belum dimuat.</td></tr></tbody>
                                 </table>
                             </div>
@@ -4512,7 +4510,7 @@
                 const status = String(row.status || 'Terjadwal');
                 const badgeClass = status === 'Selesai' ? 'text-emerald-300 bg-emerald-500/10' : status === 'Dibatalkan' ? 'text-rose-300 bg-rose-500/10' : 'text-amber-300 bg-amber-500/10';
                 return `<tr>
-                    <td class="p-3 whitespace-nowrap">${escapeHtml(scheduleFormatDate(row.schedule_date))}<br><span class="text-slate-500">${escapeHtml(row.start_time || '')}–${escapeHtml(row.end_time || '')}</span></td>
+                    <td class="p-3 whitespace-nowrap">${escapeHtml(scheduleFormatDate(row.schedule_date))}</td>
                     <td class="p-3">${escapeHtml(row.assigned_name || 'Petugas')}</td>
                     <td class="p-3">${escapeHtml(row.area || '-')}${row.notes ? `<div class="text-slate-500 mt-1">${escapeHtml(row.notes)}</div>` : ''}</td>
                     <td class="p-3"><span class="text-[10px] text-cyan-300">${escapeHtml(row.recurrence_label || 'Satu kali')}</span>${row.rotation_enabled ? '<div class="text-[10px] text-emerald-300">Rolling</div>' : ''}</td>
@@ -4531,7 +4529,7 @@
             const tbody = document.getElementById('admin-petugas-schedule-list');
             if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Memuat jadwal dari server…</td></tr>';
             try {
-                const rows = await restRequest('jimpitan_petugas_schedule', 'select=id,assigned_user_id,assigned_name,schedule_date,start_time,end_time,area,notes,status,recurrence_group_id,recurrence_label,rotation_enabled,rotation_index,created_at&order=schedule_date.asc,start_time.asc');
+                const rows = await restRequest('jimpitan_petugas_schedule', 'select=id,assigned_user_id,assigned_name,schedule_date,start_time,end_time,area,notes,status,recurrence_group_id,recurrence_label,rotation_enabled,rotation_index,created_at&order=schedule_date.asc');
                 petugasScheduleCache = Array.isArray(rows) ? rows : [];
                 renderAdminPetugasSchedules(petugasScheduleCache);
                 populateScheduleOfficerSelect();
@@ -4547,15 +4545,13 @@
             const assignedId = select?.value || '';
             const selected = select?.selectedOptions?.[0];
             const date = document.getElementById('schedule-date')?.value || '';
-            const start = document.getElementById('schedule-start')?.value || '';
-            const end = document.getElementById('schedule-end')?.value || '';
             const area = document.getElementById('schedule-area')?.value.trim() || '';
             const notes = document.getElementById('schedule-notes')?.value.trim() || '';
             const frequency = document.getElementById('schedule-frequency')?.value || 'once';
             const until = document.getElementById('schedule-repeat-until')?.value || date;
             const rolling = !!document.getElementById('schedule-rolling')?.checked;
-            if (!assignedId || !date || !start || !end || end <= start || !area) {
-                showModal('Lengkapi petugas, tanggal, jam, dan wilayah. Jam selesai harus setelah jam mulai.', 'Jadwal Belum Lengkap'); return;
+            if (!assignedId || !date || !area) {
+                showModal('Lengkapi tanggal, wilayah, dan petugas yang bertugas.', 'Jadwal Belum Lengkap'); return;
             }
             let dates;
             try { dates = buildScheduleDates(date, frequency, until); }
@@ -4570,13 +4566,13 @@
                 const officer = rolling ? orderedOfficers[(firstIndex + index) % orderedOfficers.length] : orderedOfficers[firstIndex];
                 return {
                     assigned_user_id: officer.id, assigned_name: officer.name,
-                    schedule_date: scheduleDate, start_time: start, end_time: end,
+                    schedule_date: scheduleDate, start_time: null, end_time: null,
                     area, notes, status: 'Terjadwal', created_by: supabaseAuthSession?.user?.id || null,
                     recurrence_group_id: groupId, recurrence_label: label,
                     rotation_enabled: rolling, rotation_index: rolling ? index : 0
                 };
             });
-            const conflicts = payloads.filter(item => petugasScheduleCache.some(x => String(x.assigned_user_id) === item.assigned_user_id && x.schedule_date === item.schedule_date && x.status !== 'Dibatalkan' && start < String(x.end_time || '') && end > String(x.start_time || '')));
+            const conflicts = payloads.filter(item => petugasScheduleCache.some(x => String(x.assigned_user_id) === item.assigned_user_id && x.schedule_date === item.schedule_date && x.status !== 'Dibatalkan')); 
             if (conflicts.length) {
                 showModal(`Ada ${conflicts.length} jadwal yang bentrok. Contoh: ${scheduleFormatDate(conflicts[0].schedule_date)} dengan ${conflicts[0].assigned_name}. Tidak ada jadwal baru yang disimpan.`, 'Jadwal Bentrok'); return;
             }
@@ -4585,8 +4581,6 @@
                 document.getElementById('petugas-schedule-form')?.reset();
                 const dateInput = document.getElementById('schedule-date');
                 if (dateInput) dateInput.value = scheduleLocalDate(new Date());
-                if (document.getElementById('schedule-start')) document.getElementById('schedule-start').value = '18:00';
-                if (document.getElementById('schedule-end')) document.getElementById('schedule-end').value = '20:00';
                 toggleScheduleRepeatFields();
                 await loadAdminPetugasSchedules();
                 showModal(`${payloads.length} jadwal berhasil dibuat (${label}).${rolling ? ' Penugasan digilir otomatis di antara petugas aktif.' : ''}`, 'Jadwal Tersimpan');
@@ -4643,14 +4637,14 @@
                     if (changed) {
                         const detail = row.status === 'Dibatalkan' ? 'Jadwal Anda dibatalkan.'
                             : row.status !== old.status ? 'Status jadwal Anda berubah menjadi ' + row.status + '.'
-                            : 'Tanggal, jam, wilayah, atau catatan tugas Anda diperbarui.';
+                            : 'Tanggal, wilayah, atau catatan tugas Anda diperbarui.';
                         notices.push({ title: 'Perubahan Jadwal Petugas', row, detail });
                     }
                 }
             });
             try { localStorage.setItem(storageKey, JSON.stringify(current)); } catch (_) {}
             notices.forEach(({ title, row, detail }) => {
-                const body = `${detail} ${scheduleFormatDate(row.schedule_date)} ${row.start_time}-${row.end_time} · ${row.area || 'Wilayah belum diisi'}`;
+                const body = `${detail} ${scheduleFormatDate(row.schedule_date)} · ${row.area || 'Wilayah belum diisi'}`;
                 // Toast tetap muncul saat aplikasi terbuka; notifikasi sistem muncul bila izin diberikan.
                 if (typeof showSyncToast === 'function') showSyncToast(title, body);
                 else if ('Notification' in window && Notification.permission === 'granted') {
@@ -4668,7 +4662,7 @@
             card.classList.remove('hidden');
             try {
                 const uid = String(supabaseAuthSession.user?.id || currentUser.authUid || currentUser.id || '');
-                const rows = await restRequest('jimpitan_petugas_schedule', 'select=id,assigned_user_id,assigned_name,schedule_date,start_time,end_time,area,notes,status,recurrence_label,rotation_enabled&order=schedule_date.asc,start_time.asc');
+                const rows = await restRequest('jimpitan_petugas_schedule', 'select=id,assigned_user_id,assigned_name,schedule_date,start_time,end_time,area,notes,status,recurrence_label,rotation_enabled&order=schedule_date.asc');
                 if (!Array.isArray(rows)) throw new Error('Format jadwal dari server tidak valid.');
 
                 // Kalender menampilkan seluruh jadwal untuk semua anggota.
