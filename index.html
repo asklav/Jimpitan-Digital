@@ -742,6 +742,9 @@
                         <button onclick="pindahTabAdmin('tab-payment-settings')" id="btn-tab-payment-settings" class="admin-tab-btn admin-only px-5 py-3 font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer flex items-center whitespace-nowrap transition">
                             <i class="fa-solid fa-wallet mr-2"></i> Pengaturan Pembayaran
                         </button>
+                        <button onclick="pindahTabAdmin('tab-access-control')" id="btn-tab-access-control" class="admin-tab-btn access-control-only hidden px-5 py-3 font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer flex items-center whitespace-nowrap transition">
+                            <i class="fa-solid fa-user-shield mr-2"></i> Hak Akses
+                        </button>
                         <button onclick="pindahTabAdmin('tab-ui-settings')" id="btn-tab-ui-settings" class="admin-tab-btn developer-only hidden px-5 py-3 font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer flex items-center whitespace-nowrap transition">
                             <i class="fa-solid fa-palette mr-2"></i> Tampilan & Logo
                         </button>
@@ -841,6 +844,91 @@
                                 </table>
                             </div>
                             <p class="text-[11px] text-slate-500">Jadwal hanya dapat dibuat dan diubah oleh administrator. Petugas melihat jadwal yang ditugaskan kepada akunnya.</p>
+                        </div>
+                    </div>
+
+                    <!-- PANEL HAK AKSES DEVELOPER / ADMINISTRATOR / ADMIN -->
+                    <div id="tab-access-control" class="admin-tab-content space-y-6 hidden">
+                        <div class="bg-slate-900 rounded-3xl border border-slate-800/80 p-5 sm:p-7 shadow-xl">
+                            <div class="flex items-center gap-3 border-b border-slate-800 pb-5 mb-5">
+                                <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 flex items-center justify-center">
+                                    <i class="fa-solid fa-user-shield text-xl"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-xl font-bold text-white">Pengelolaan Hak Akses</h3>
+                                    <p class="text-xs text-slate-400 mt-1">Admin hanya menerima izin khusus. Peran Admin tidak otomatis menjadi Administrator.</p>
+                                </div>
+                            </div>
+                            <div id="access-control-notice" class="rounded-xl border border-slate-700 bg-slate-950/60 p-3 text-xs text-slate-300 mb-5">
+                                Memuat kewenangan akun…
+                            </div>
+                            <div id="access-manager-tools" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+                                <div class="rounded-2xl border border-slate-800 bg-slate-950/50 p-4 space-y-3">
+                                    <h4 class="font-bold text-sm text-white">Berikan / cabut izin Admin</h4>
+                                    <label class="block text-xs text-slate-400">Akun Admin tujuan</label>
+                                    <select id="access-target-user" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-sm text-white">
+                                        <option value="">Memuat akun…</option>
+                                    </select>
+                                    <label class="block text-xs text-slate-400">Jenis izin</label>
+                                    <select id="access-permission-key" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-sm text-white">
+                                        <option value="members.view">Melihat data anggota</option>
+                                        <option value="members.manage">Mengelola data anggota</option>
+                                        <option value="payments.view">Melihat pembayaran</option>
+                                        <option value="payments.manage">Mengelola pembayaran</option>
+                                        <option value="transactions.view">Melihat seluruh transaksi</option>
+                                        <option value="transactions.create">Menambah transaksi</option>
+                                        <option value="transactions.update">Mengubah transaksi</option>
+                                        <option value="transactions.cancel">Membatalkan transaksi</option>
+                                        <option value="transactions.verify">Memverifikasi transaksi</option>
+                                        <option value="transactions.correct">Koreksi transaksi</option>
+                                        <option value="transactions.audit.view">Melihat riwayat audit transaksi</option>
+                                        <option value="schedules.view">Melihat jadwal petugas</option>
+                                        <option value="schedules.manage">Mengelola jadwal petugas</option>
+                                        <option value="reports.view">Melihat laporan</option>
+                                        <option value="reports.export">Mengekspor laporan</option>
+                                        <option value="activity.view">Melihat log aktivitas</option>
+                                        <option value="registrations.approve">Menyetujui pendaftaran</option>
+                                    </select>
+                                    <div class="flex flex-wrap gap-2 pt-1">
+                                        <button type="button" onclick="grantSelectedAdminPermission()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white">Berikan izin</button>
+                                        <button type="button" onclick="revokeSelectedAdminPermission()" class="rounded-xl bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/30 px-4 py-2.5 text-xs font-bold text-rose-300">Cabut izin</button>
+                                        <button type="button" onclick="loadAccessControlPanel()" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2.5 text-xs font-semibold text-slate-200">Muat ulang</button>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500">Administrator dapat memberikan atau mencabut seluruh izin operasional Admin. Developer dapat mengelola seluruh izin dan peran. Pengaturan global/teknis tetap khusus Developer.</p>
+                                </div>
+                                <div id="developer-role-tools" class="hidden rounded-2xl border border-slate-800 bg-slate-950/50 p-4 space-y-3">
+                                    <h4 class="font-bold text-sm text-white">Tetapkan peran Administrator</h4>
+                                    <p class="text-xs text-slate-400">Hanya Developer yang dapat mengangkat atau menurunkan akun Administrator. Administrator memiliki kewenangan operasional setara Developer, tetapi tidak dapat mengakses pengaturan tampilan/logo, database, backup/restore, atau mode maintenance.</p>
+                                    <label class="block text-xs text-slate-400">Akun Admin</label>
+                                    <select id="access-role-target" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-sm text-white">
+                                        <option value="">Pilih akun</option>
+                                    </select>
+                                    <label class="block text-xs text-slate-400">Peran baru</label>
+                                    <select id="access-new-role" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-sm text-white">
+                                        <option value="administrator">Administrator</option>
+                                        <option value="admin">Admin</option>
+                                    </select>
+                                    <button type="button" onclick="saveSelectedAccountRole()" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-xs font-bold text-white">Simpan peran</button>
+                                </div>
+                            </div>
+                            <div class="overflow-x-auto rounded-2xl border border-slate-800">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-slate-950 text-slate-400">
+                                        <tr>
+                                            <th class="p-3">Akun</th>
+                                            <th class="p-3">Peran</th>
+                                            <th class="p-3">Izin</th>
+                                            <th class="p-3">Status</th>
+                                            <th class="p-3">Pemberi / Pencabut</th>
+                                            <th class="p-3">Waktu</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="access-permission-history" class="divide-y divide-slate-800">
+                                        <tr><td colspan="6" class="p-4 text-center text-slate-500">Riwayat izin belum dimuat.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-3">Pencabutan mengubah is_enabled menjadi false. Catatan izin tetap disimpan sebagai riwayat dan tidak dihapus.</p>
                         </div>
                     </div>
 
@@ -1189,11 +1277,14 @@
     <!-- JAVASCRIPT UTAMA TERINTEGRASI -->
     <script>
         // Global State & User Current
-        // Developer adalah Super Admin: mewarisi seluruh kemampuan Admin dan Petugas serta akses teknis penuh.
+        // Administrator setara Developer untuk operasional; pengaturan global/teknis tetap khusus Developer.
+        // Developer tetap satu-satunya role untuk tampilan/logo, database, backup/restore, dan maintenance.
         function isDeveloper() { return !!currentUser && String(currentUser.role || '').toLowerCase() === 'developer'; }
-        function isAdminOrDeveloper() { return !!currentUser && ['admin', 'developer'].includes(String(currentUser.role || '').toLowerCase()); }
-        // Developer memiliki hak tertinggi: gabungan seluruh hak Admin dan Petugas, termasuk scan, pencatatan setoran, pengelolaan jadwal, dan pengaturan teknis.
-        function isPetugasOrDeveloper() { return !!currentUser && ['petugas', 'developer'].includes(String(currentUser.role || '').toLowerCase()); }
+        function isAdminOrDeveloper() { return !!currentUser && ['admin', 'administrator', 'developer'].includes(String(currentUser.role || '').toLowerCase()); }
+        function isAdministrator() { return !!currentUser && String(currentUser.role || '').toLowerCase() === 'administrator'; }
+        function canOpenAccessControl() { return !!currentUser && ['developer', 'administrator', 'admin'].includes(String(currentUser.role || '').toLowerCase()); }
+        // Administrator dan Developer menjalankan seluruh fungsi operasional Admin; hak teknis tetap dipisahkan.
+        function isPetugasOrDeveloper() { return !!currentUser && ['petugas', 'developer', 'administrator'].includes(String(currentUser.role || '').toLowerCase()); }
         function requireDeveloper(message = 'Pengaturan teknis hanya dapat diakses akun Developer.') {
             if (isDeveloper()) return true;
             showModal(message, 'Akses Ditolak');
@@ -1883,7 +1974,7 @@
                 'user_id=eq.' + encodeURIComponent(authUser.id) + '&select=user_id,display_name,role,is_active,member_id,email'
             );
             const profile = Array.isArray(rows) && rows.length ? rows[0] : null;
-            if (!profile || profile.is_active !== true || !['developer', 'admin', 'petugas', 'warga'].includes(profile.role)) {
+            if (!profile || profile.is_active !== true || !['developer', 'administrator', 'admin', 'petugas', 'warga'].includes(String(profile.role || '').toLowerCase())) {
                 throw new Error('Akun belum terdaftar aktif pada tabel jimpitan_admins. Hubungi administrator.');
             }
             return profile;
@@ -2832,7 +2923,7 @@
                 }
                 if (profile.role === 'developer') maintenanceDeveloperLoginMode = false;
                 // Peran ditentukan oleh profil yang sudah diverifikasi server, bukan pilihan di layar login.
-                if (!['developer', 'admin', 'petugas', 'warga'].includes(profile.role)) {
+                if (!['developer', 'administrator', 'admin', 'petugas', 'warga'].includes(String(profile.role || '').toLowerCase())) {
                     storeAuthSession(null);
                     throw new Error('Peran akun tidak dikenali. Hubungi administrator.');
                 }
@@ -3272,7 +3363,7 @@
 
                 for (const profile of profiles) {
                     // Profil nonaktif tidak boleh dibuat kembali menjadi anggota lokal.
-                    if (!profile || !profile.user_id || profile.is_active !== true || !['developer', 'admin', 'petugas', 'warga'].includes(profile.role)) continue;
+                    if (!profile || !profile.user_id || profile.is_active !== true || !['developer', 'administrator', 'admin', 'petugas', 'warga'].includes(String(profile.role || '').toLowerCase())) continue;
                     const request = requests.find(r => r.auth_user_id === profile.user_id) ||
                         requests.find(r => profile.email && r.email && r.email.toLowerCase() === String(profile.email).toLowerCase());
                     const profileEmail = String(profile.email || '').trim().toLowerCase();
@@ -3498,6 +3589,7 @@
             badgeRole.innerText = currentUser.role.toUpperCase();
             userGreeting.innerText = `Halo, ${currentUser.name}`;
             document.querySelectorAll('.developer-only').forEach(el => el.classList.toggle('hidden', !isDeveloper()));
+            document.querySelectorAll('.access-control-only').forEach(el => el.classList.toggle('hidden', !canOpenAccessControl()));
             const cloudBadge = document.getElementById('cloudStatusBadge');
             if (cloudBadge) {
                 cloudBadge.disabled = !isDeveloper();
@@ -3509,7 +3601,7 @@
             const isPetugas = isPetugasOrDeveloper();
             const isAdminOrPetugas = isAdmin || isPetugas;
             const myScheduleCard = document.getElementById('petugas-my-schedule-card');
-            const canViewMemberSchedule = !!currentUser && ['developer', 'admin', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase());
+            const canViewMemberSchedule = !!currentUser && ['developer', 'administrator', 'admin', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase());
             if (myScheduleCard) myScheduleCard.classList.toggle('hidden', !canViewMemberSchedule);
             if (canViewMemberSchedule) {
                 loadMyPetugasSchedulesSafely();
@@ -4541,17 +4633,17 @@
         function startPetugasSchedulePolling() {
             if (petugasSchedulePollTimer) clearInterval(petugasSchedulePollTimer);
             petugasSchedulePollTimer = null;
-            if (currentUser && ['developer', 'admin', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase()) && supabaseAuthSession) {
+            if (currentUser && ['developer', 'administrator', 'admin', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase()) && supabaseAuthSession) {
                 // Segarkan kalender seluruh anggota secara berkala.
                 petugasSchedulePollTimer = setInterval(() => {
-                    if (currentUser && ['developer', 'admin', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase()) && document.visibilityState !== 'hidden' && navigator.onLine) {
+                    if (currentUser && ['developer', 'administrator', 'admin', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase()) && document.visibilityState !== 'hidden' && navigator.onLine) {
                         loadMyPetugasSchedulesSafely();
                     }
                 }, 15000);
             }
         }
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && currentUser && ['developer', 'admin', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase())) loadMyPetugasSchedulesSafely();
+            if (document.visibilityState === 'visible' && currentUser && ['developer', 'administrator', 'admin', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase())) loadMyPetugasSchedulesSafely();
         });
 
         // --- PANEL KONTROL ADMIN & PETUGAS ---
@@ -4572,7 +4664,142 @@
             renderActivityLogTable();
         }
 
+        const ACCESS_PERMISSION_LABELS = {
+            'members.view': 'Melihat data anggota',
+            'members.manage': 'Mengelola data anggota',
+            'payments.view': 'Melihat pembayaran',
+            'payments.manage': 'Mengelola pembayaran',
+            'transactions.view': 'Melihat seluruh transaksi',
+            'transactions.create': 'Menambah transaksi',
+            'transactions.update': 'Mengubah transaksi',
+            'transactions.cancel': 'Membatalkan transaksi',
+            'transactions.verify': 'Memverifikasi transaksi',
+            'transactions.correct': 'Koreksi transaksi',
+            'transactions.audit.view': 'Melihat riwayat audit transaksi',
+            'schedules.view': 'Melihat jadwal petugas',
+            'schedules.manage': 'Mengelola jadwal petugas',
+            'reports.view': 'Melihat laporan',
+            'reports.export': 'Mengekspor laporan',
+            'activity.view': 'Melihat log aktivitas',
+            'registrations.approve': 'Menyetujui pendaftaran'
+        };
+
+        async function loadAccessControlPanel() {
+            const notice = document.getElementById('access-control-notice');
+            const tbody = document.getElementById('access-permission-history');
+            const managerTools = document.getElementById('access-manager-tools');
+            const roleTools = document.getElementById('developer-role-tools');
+            if (!notice || !tbody || !currentUser || !canOpenAccessControl()) return;
+            const manager = isDeveloper() || isAdministrator();
+            managerTools?.classList.toggle('hidden', !manager);
+            roleTools?.classList.toggle('hidden', !isDeveloper());
+            notice.textContent = isDeveloper()
+                ? 'Developer: kewenangan penuh, termasuk pengaturan tampilan/logo, database, backup/restore, dan mode maintenance.'
+                : isAdministrator()
+                    ? 'Administrator: kewenangan operasional setara Developer, termasuk mengelola anggota, seluruh transaksi, setoran, jadwal, persetujuan, laporan, dan hak akses Admin. Tidak dapat mengakses pengaturan tampilan/logo, database, backup/restore, atau mode maintenance.'
+                    : 'Admin: hanya dapat membaca izin yang diberikan kepada akun sendiri.';
+            tbody.replaceChildren();
+            try {
+                const [targets, records] = await Promise.all([
+                    restRequest('rpc/jimpitan_list_access_targets', '', { method: 'POST', body: {} }),
+                    restRequest('rpc/jimpitan_list_admin_permission_records', '', { method: 'POST', body: {} })
+                ]);
+                const targetSelect = document.getElementById('access-target-user');
+                const roleSelect = document.getElementById('access-role-target');
+                if (manager && targetSelect) {
+                    targetSelect.replaceChildren();
+                    (Array.isArray(targets) ? targets : []).forEach(row => {
+                        const opt = document.createElement('option');
+                        opt.value = row.user_id;
+                        opt.textContent = `${row.display_name || row.email || row.user_id} (${row.role})`;
+                        targetSelect.appendChild(opt);
+                    });
+                    if (!targetSelect.options.length) {
+                        const opt = document.createElement('option'); opt.value = ''; opt.textContent = 'Belum ada akun Admin'; targetSelect.appendChild(opt);
+                    }
+                }
+                if (isDeveloper() && roleSelect) {
+                    roleSelect.replaceChildren();
+                    (Array.isArray(targets) ? targets : []).forEach(row => {
+                        const opt = document.createElement('option');
+                        opt.value = row.user_id;
+                        opt.textContent = `${row.display_name || row.email || row.user_id} (${row.role})`;
+                        roleSelect.appendChild(opt);
+                    });
+                    if (!roleSelect.options.length) {
+                        const opt = document.createElement('option'); opt.value = ''; opt.textContent = 'Belum ada akun Admin'; roleSelect.appendChild(opt);
+                    }
+                }
+                const rows = Array.isArray(records) ? records : [];
+                if (!rows.length) {
+                    const tr = document.createElement('tr'); const td = document.createElement('td');
+                    td.colSpan = 6; td.className = 'p-4 text-center text-slate-500';
+                    td.textContent = 'Belum ada riwayat izin. Admin hanya akan melihat riwayat miliknya sendiri.';
+                    tr.appendChild(td); tbody.appendChild(tr); return;
+                }
+                rows.forEach(row => {
+                    const tr = document.createElement('tr');
+                    const values = [
+                        row.display_name || row.email || row.user_id || '-',
+                        row.role || 'admin',
+                        ACCESS_PERMISSION_LABELS[row.permission_key] || row.permission_key || '-',
+                        row.is_enabled ? 'Aktif' : 'Dicabut',
+                        row.revoked_by_name || row.granted_by_name || row.granted_by || '-',
+                        row.revoked_at || row.granted_at || '-'
+                    ];
+                    values.forEach((value, idx) => {
+                        const td = document.createElement('td'); td.className = 'p-3 text-slate-300';
+                        td.textContent = idx === 5 && value !== '-' ? new Date(value).toLocaleString('id-ID') : String(value);
+                        tr.appendChild(td);
+                    });
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                notice.textContent = 'Gagal memuat hak akses: ' + String(err.message || err) + '. Jalankan SQL migrasi hak akses terlebih dahulu.';
+                const tr = document.createElement('tr'); const td = document.createElement('td');
+                td.colSpan = 6; td.className = 'p-4 text-center text-rose-300'; td.textContent = notice.textContent;
+                tr.appendChild(td); tbody.appendChild(tr);
+            }
+        }
+
+        async function grantSelectedAdminPermission() {
+            if (!(isDeveloper() || isAdministrator())) { showModal('Hanya Developer atau Administrator yang dapat memberikan izin.', 'Akses Ditolak'); return; }
+            const target = document.getElementById('access-target-user')?.value;
+            const permission = document.getElementById('access-permission-key')?.value;
+            if (!target || !permission) { showModal('Pilih akun Admin dan izin terlebih dahulu.', 'Data Belum Lengkap'); return; }
+            try {
+                await restRequest('rpc/jimpitan_grant_admin_permission', '', { method: 'POST', body: { p_target_user_id: target, p_permission_key: permission } });
+                showModal('Izin berhasil diberikan. Keputusan tetap divalidasi oleh database.', 'Izin Diberikan');
+                await loadAccessControlPanel();
+            } catch (err) { showModal('Gagal memberikan izin: ' + String(err.message || err), 'Gagal'); }
+        }
+
+        async function revokeSelectedAdminPermission() {
+            if (!(isDeveloper() || isAdministrator())) { showModal('Hanya Developer atau Administrator yang dapat mencabut izin.', 'Akses Ditolak'); return; }
+            const target = document.getElementById('access-target-user')?.value;
+            const permission = document.getElementById('access-permission-key')?.value;
+            if (!target || !permission) { showModal('Pilih akun Admin dan izin terlebih dahulu.', 'Data Belum Lengkap'); return; }
+            try {
+                await restRequest('rpc/jimpitan_revoke_admin_permission', '', { method: 'POST', body: { p_target_user_id: target, p_permission_key: permission } });
+                showModal('Izin dinonaktifkan. Riwayat izin tetap tersimpan.', 'Izin Dicabut');
+                await loadAccessControlPanel();
+            } catch (err) { showModal('Gagal mencabut izin: ' + String(err.message || err), 'Gagal'); }
+        }
+
+        async function saveSelectedAccountRole() {
+            if (!isDeveloper()) { showModal('Hanya Developer yang dapat menetapkan peran Administrator.', 'Akses Ditolak'); return; }
+            const target = document.getElementById('access-role-target')?.value;
+            const role = document.getElementById('access-new-role')?.value;
+            if (!target || !['admin', 'administrator'].includes(role)) { showModal('Pilih akun dan peran yang valid.', 'Data Belum Lengkap'); return; }
+            try {
+                await restRequest('rpc/jimpitan_set_administrator_role', '', { method: 'POST', body: { p_target_user_id: target, p_new_role: role } });
+                showModal('Peran akun berhasil diperbarui. Akun perlu login ulang agar profil baru dimuat.', 'Peran Diperbarui');
+                await loadAccessControlPanel();
+            } catch (err) { showModal('Gagal mengubah peran: ' + String(err.message || err), 'Gagal'); }
+        }
+
         function pindahTabAdmin(tabId) {
+            if (tabId === 'tab-access-control' && !canOpenAccessControl()) { showModal('Menu Hak Akses hanya tersedia untuk Developer, Administrator, dan Admin.', 'Akses Ditolak'); return; }
             if (tabId === 'tab-ui-settings' && !requireDeveloper('Menu Tampilan & Logo hanya tersedia untuk Developer.')) return;
             if (['tab-maintenance-settings','tab-database-settings','tab-backup-settings'].includes(tabId) && !requireDeveloper('Panel ini hanya tersedia untuk Developer.')) return;
             if (tabId === 'tab-payment-settings' && !isAdminOrDeveloper()) { showModal('Pengaturan pembayaran hanya tersedia untuk Admin dan Developer.', 'Akses Ditolak'); return; }
@@ -4585,6 +4812,7 @@
                 refreshMaintenanceMode({ silent: true });
             }
             if (tabId === 'tab-manage-users') loadRoleManagementMembers();
+            if (tabId === 'tab-access-control') loadAccessControlPanel();
             document.querySelectorAll('.admin-tab-content').forEach(el => el.classList.add('hidden'));
             document.querySelectorAll('.admin-tab-btn').forEach(btn => {
                 btn.classList.remove('text-indigo-400', 'border-b-2', 'border-indigo-500');
