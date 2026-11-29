@@ -3780,7 +3780,7 @@
 
         // --- SCAN & INPUT JIMPITAN ---
         function bukaHalamanScan() {
-            if (!currentUser || !['admin', 'petugas', 'developer'].includes(String(currentUser.role || '').toLowerCase())) {
+            if (!currentUser || !['admin', 'administrator', 'petugas', 'developer'].includes(String(currentUser.role || '').toLowerCase())) {
                 showModal('Menu scan QR dan pencatatan jimpitan hanya dapat digunakan oleh Admin dan Petugas. Warga hanya dapat menampilkan QR miliknya.', 'Akses Ditolak');
                 return;
             }
@@ -3997,7 +3997,7 @@
 
         function onScanSuccess(decodedText) {
             stopCameraScanner();
-            if (!currentUser || !['admin', 'petugas', 'developer'].includes(String(currentUser.role || '').toLowerCase())) {
+            if (!currentUser || !['admin', 'administrator', 'petugas', 'developer'].includes(String(currentUser.role || '').toLowerCase())) {
                 showModal('Scan QR hanya tersedia untuk Admin dan Petugas.', 'Akses Ditolak');
                 return;
             }
@@ -5688,6 +5688,7 @@
         function getQrRoleLabel(role) {
             const labels = {
                 developer: 'Developer',
+                administrator: 'Administrator',
                 admin: 'Admin Operasional',
                 petugas: 'Petugas',
                 warga: 'Warga'
@@ -5796,7 +5797,7 @@
         function showModalQr(userId, fallbackUser = null) {
             if (!currentUser) return;
             const role = String(currentUser.role || '').toLowerCase();
-            if (!['admin', 'petugas', 'developer'].includes(role) && String(currentUser.id) !== String(userId)) {
+            if (!['admin', 'administrator', 'petugas', 'developer'].includes(role) && String(currentUser.id) !== String(userId)) {
                 showModal('Warga hanya dapat melihat QR Code miliknya sendiri.', 'Akses Ditolak');
                 return;
             }
@@ -5896,7 +5897,7 @@
         }
 
         function printAllQrCodes() {
-            if (!currentUser || !['admin', 'petugas', 'developer'].includes(String(currentUser.role || '').toLowerCase())) {
+            if (!currentUser || !['admin', 'administrator', 'petugas', 'developer'].includes(String(currentUser.role || '').toLowerCase())) {
                 showModal('Fitur cetak seluruh QR hanya tersedia untuk Admin dan Petugas.', 'Akses Ditolak');
                 return;
             }
