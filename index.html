@@ -869,29 +869,36 @@
                                     <select id="access-target-user" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-sm text-white">
                                         <option value="">Memuat akun…</option>
                                     </select>
-                                    <label class="block text-xs text-slate-400">Jenis izin</label>
-                                    <select id="access-permission-key" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-sm text-white">
-                                        <option value="members.view">Melihat data anggota</option>
-                                        <option value="members.manage">Mengelola data anggota</option>
-                                        <option value="payments.view">Melihat pembayaran</option>
-                                        <option value="payments.manage">Mengelola pembayaran</option>
-                                        <option value="transactions.view">Melihat seluruh transaksi</option>
-                                        <option value="transactions.create">Menambah transaksi</option>
-                                        <option value="transactions.update">Mengubah transaksi</option>
-                                        <option value="transactions.cancel">Membatalkan transaksi</option>
-                                        <option value="transactions.verify">Memverifikasi transaksi</option>
-                                        <option value="transactions.correct">Koreksi transaksi</option>
-                                        <option value="transactions.audit.view">Melihat riwayat audit transaksi</option>
-                                        <option value="schedules.view">Melihat jadwal petugas</option>
-                                        <option value="schedules.manage">Mengelola jadwal petugas</option>
-                                        <option value="reports.view">Melihat laporan</option>
-                                        <option value="reports.export">Mengekspor laporan</option>
-                                        <option value="activity.view">Melihat log aktivitas</option>
-                                        <option value="registrations.approve">Menyetujui pendaftaran</option>
-                                    </select>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <label class="block text-xs font-semibold text-slate-300">Pilih jenis izin (bisa lebih dari satu)</label>
+                                        <span id="access-permission-count" class="text-[10px] text-indigo-300">0 dipilih</span>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2">
+                                        <button type="button" onclick="setAllAccessPermissionChecks(true)" class="text-[10px] text-indigo-300 underline">Pilih semua</button>
+                                        <button type="button" onclick="setAllAccessPermissionChecks(false)" class="text-[10px] text-slate-400 underline">Kosongkan</button>
+                                    </div>
+                                    <div id="access-permission-checklist" class="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-slate-800 bg-slate-900/70 p-3 max-h-72 overflow-y-auto">
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="members.view" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Melihat data anggota</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="members.manage" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Mengelola data anggota</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="payments.view" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Melihat pembayaran</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="payments.manage" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Mengelola pembayaran</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="transactions.view" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Melihat seluruh transaksi</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="transactions.create" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Menambah transaksi</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="transactions.update" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Mengubah transaksi</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="transactions.cancel" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Membatalkan transaksi</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="transactions.verify" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Memverifikasi transaksi</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="transactions.correct" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Koreksi transaksi</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="transactions.audit.view" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Melihat riwayat audit transaksi</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="schedules.view" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Melihat jadwal petugas</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="schedules.manage" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Mengelola jadwal petugas</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="reports.view" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Melihat laporan</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="reports.export" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Mengekspor laporan</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="activity.view" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Melihat log aktivitas</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="registrations.approve" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Menyetujui pendaftaran</span></label>
+                                    </div>
                                     <div class="flex flex-wrap gap-2 pt-1">
-                                        <button type="button" onclick="grantSelectedAdminPermission()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white">Berikan izin</button>
-                                        <button type="button" onclick="revokeSelectedAdminPermission()" class="rounded-xl bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/30 px-4 py-2.5 text-xs font-bold text-rose-300">Cabut izin</button>
+                                        <button type="button" onclick="grantSelectedAdminPermission()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white">Berikan izin terpilih</button>
+                                        <button type="button" onclick="revokeSelectedAdminPermission()" class="rounded-xl bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/30 px-4 py-2.5 text-xs font-bold text-rose-300">Cabut izin terpilih</button>
                                         <button type="button" onclick="loadAccessControlPanel()" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2.5 text-xs font-semibold text-slate-200">Muat ulang</button>
                                     </div>
                                     <p class="text-[11px] text-slate-500">Administrator dapat memberikan atau mencabut seluruh izin operasional Admin. Developer dapat mengelola seluruh izin dan peran. Pengaturan global/teknis tetap khusus Developer.</p>
@@ -4762,29 +4769,52 @@
             }
         }
 
-        async function grantSelectedAdminPermission() {
-            if (!(isDeveloper() || isAdministrator())) { showModal('Hanya Developer atau Administrator yang dapat memberikan izin.', 'Akses Ditolak'); return; }
-            const target = document.getElementById('access-target-user')?.value;
-            const permission = document.getElementById('access-permission-key')?.value;
-            if (!target || !permission) { showModal('Pilih akun Admin dan izin terlebih dahulu.', 'Data Belum Lengkap'); return; }
-            try {
-                await restRequest('rpc/jimpitan_grant_admin_permission', '', { method: 'POST', body: { p_target_user_id: target, p_permission_key: permission } });
-                showModal('Izin berhasil diberikan. Keputusan tetap divalidasi oleh database.', 'Izin Diberikan');
-                await loadAccessControlPanel();
-            } catch (err) { showModal('Gagal memberikan izin: ' + String(err.message || err), 'Gagal'); }
+        function getSelectedAccessPermissionKeys() {
+            return Array.from(document.querySelectorAll('#access-permission-checklist input[data-access-permission]:checked'))
+                .map(input => input.getAttribute('data-access-permission')).filter(Boolean);
         }
 
-        async function revokeSelectedAdminPermission() {
-            if (!(isDeveloper() || isAdministrator())) { showModal('Hanya Developer atau Administrator yang dapat mencabut izin.', 'Akses Ditolak'); return; }
-            const target = document.getElementById('access-target-user')?.value;
-            const permission = document.getElementById('access-permission-key')?.value;
-            if (!target || !permission) { showModal('Pilih akun Admin dan izin terlebih dahulu.', 'Data Belum Lengkap'); return; }
-            try {
-                await restRequest('rpc/jimpitan_revoke_admin_permission', '', { method: 'POST', body: { p_target_user_id: target, p_permission_key: permission } });
-                showModal('Izin dinonaktifkan. Riwayat izin tetap tersimpan.', 'Izin Dicabut');
-                await loadAccessControlPanel();
-            } catch (err) { showModal('Gagal mencabut izin: ' + String(err.message || err), 'Gagal'); }
+        function updateAccessPermissionCount() {
+            const count = getSelectedAccessPermissionKeys().length;
+            const label = document.getElementById('access-permission-count');
+            if (label) label.textContent = count + ' dipilih';
         }
+
+        function setAllAccessPermissionChecks(checked) {
+            document.querySelectorAll('#access-permission-checklist input[data-access-permission]')
+                .forEach(input => { input.checked = !!checked; });
+            updateAccessPermissionCount();
+        }
+
+        async function applySelectedAdminPermissions(action) {
+            if (!(isDeveloper() || isAdministrator())) { showModal('Hanya Developer atau Administrator yang dapat mengelola izin.', 'Akses Ditolak'); return; }
+            const target = document.getElementById('access-target-user')?.value;
+            const permissions = getSelectedAccessPermissionKeys();
+            if (!target || !permissions.length) { showModal('Pilih akun Admin dan centang minimal satu jenis izin.', 'Data Belum Lengkap'); return; }
+            const isGrant = action === 'grant';
+            const endpoint = isGrant ? 'rpc/jimpitan_grant_admin_permission' : 'rpc/jimpitan_revoke_admin_permission';
+            const succeeded = [];
+            const failed = [];
+            for (const permission of permissions) {
+                try {
+                    await restRequest(endpoint, '', { method: 'POST', body: { p_target_user_id: target, p_permission_key: permission } });
+                    succeeded.push(permission);
+                } catch (err) {
+                    failed.push({ permission, message: String(err.message || err) });
+                }
+            }
+            await loadAccessControlPanel();
+            if (failed.length) {
+                const details = failed.map(item => (ACCESS_PERMISSION_LABELS[item.permission] || item.permission) + ': ' + item.message).join('\n');
+                showModal((isGrant ? 'Berhasil diberikan: ' : 'Berhasil dicabut: ') + succeeded.length + ' izin. Gagal: ' + failed.length + ' izin.\n' + details, 'Sebagian Izin Gagal');
+            } else {
+                showModal(permissions.length + ' jenis izin berhasil ' + (isGrant ? 'diberikan' : 'dicabut') + ' sekaligus. Riwayat izin tetap tersimpan.', isGrant ? 'Izin Diberikan' : 'Izin Dicabut');
+            }
+        }
+
+        async function grantSelectedAdminPermission() { await applySelectedAdminPermissions('grant'); }
+
+        async function revokeSelectedAdminPermission() { await applySelectedAdminPermissions('revoke'); }
 
         async function saveSelectedAccountRole() {
             if (!isDeveloper()) { showModal('Hanya Developer yang dapat menetapkan peran Administrator.', 'Akses Ditolak'); return; }
