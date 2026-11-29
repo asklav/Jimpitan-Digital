@@ -1284,11 +1284,12 @@
     <!-- JAVASCRIPT UTAMA TERINTEGRASI -->
     <script>
         // Global State & User Current
-        // Administrator setara Developer untuk operasional; pengaturan global/teknis tetap khusus Developer.
-        // Developer tetap satu-satunya role untuk tampilan/logo, database, backup/restore, dan maintenance.
+        // Administrator setara Developer untuk operasional, tetapi pengaturan global/teknis tetap khusus Developer.
+        // Admin dapat melihat permohonan pendaftaran, tetapi tidak memiliki kewenangan memutuskan persetujuan.
         function isDeveloper() { return !!currentUser && String(currentUser.role || '').toLowerCase() === 'developer'; }
         function isAdminOrDeveloper() { return !!currentUser && ['admin', 'administrator', 'developer'].includes(String(currentUser.role || '').toLowerCase()); }
         function isAdministrator() { return !!currentUser && String(currentUser.role || '').toLowerCase() === 'administrator'; }
+        function canApproveRegistration() { return isDeveloper() || isAdministrator(); }
         function canOpenAccessControl() { return !!currentUser && ['developer', 'administrator', 'admin'].includes(String(currentUser.role || '').toLowerCase()); }
         // Administrator dan Developer menjalankan seluruh fungsi operasional Admin; hak teknis tetap dipisahkan.
         function isPetugasOrDeveloper() { return !!currentUser && ['petugas', 'developer', 'administrator'].includes(String(currentUser.role || '').toLowerCase()); }
@@ -3485,7 +3486,7 @@
                     info.append(title, detail);
                     card.append(info);
                     let memberSelect = null;
-                    if (req.role !== 'petugas') {
+                    if (canApproveRegistration() && req.role !== 'petugas') {
                         memberSelect = document.createElement('select');
                         memberSelect.className = 'w-full rounded-lg border border-slate-700 bg-slate-950 text-slate-200 px-3 py-2 text-xs';
                         memberSelect.setAttribute('aria-label', 'Pilih warga baru atau tautkan ke data warga lama');
@@ -3512,14 +3513,22 @@
                         card.append(memberSelect, hint);
                     }
                     const actions = document.createElement('div');
-                    actions.className = 'flex flex-wrap gap-2';
-                    const approve = document.createElement('button');
-                    approve.type = 'button'; approve.className = 'px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold'; approve.textContent = 'Setujui';
-                    approve.onclick = () => approveRegistration(req, memberSelect ? memberSelect.value : '');
+                    actions.className = 'flex flex-wrap items-center gap-2';
+                    if (canApproveRegistration()) {
+                        const approve = document.createElement('button');
+                        approve.type = 'button'; approve.className = 'px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold'; approve.textContent = 'Setujui';
+                        approve.onclick = () => approveRegistration(req, memberSelect ? memberSelect.value : '');
+                        actions.append(approve);
+                    } else {
+                        const notice = document.createElement('span');
+                        notice.className = 'text-xs text-amber-300';
+                        notice.textContent = 'Hanya Administrator atau Developer yang dapat menyetujui/menolak pendaftaran.';
+                        actions.append(notice);
+                    }
                     const refresh = document.createElement('button');
                     refresh.type = 'button'; refresh.className = 'px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs'; refresh.textContent = 'Muat ulang';
                     refresh.onclick = () => loadRegistrationRequests();
-                    actions.append(approve, refresh); card.append(actions); list.append(card);
+                    actions.append(refresh); card.append(actions); list.append(card);
                 });
             } catch (err) {
                 list.textContent = 'Tidak bisa memuat pendaftaran/data warga: ' + String(err.message || err) + '. Pastikan admin memiliki izin SELECT pada jimpitan_registration_requests dan jimpitan_warga_status melalui RLS.';
@@ -3527,8 +3536,10 @@
         }
 
         async function approveRegistration(req, selectedMemberId = '') {
-            if (!currentUser || !isAdminOrDeveloper()) {
-                showModal('Hanya Admin atau Developer aktif yang boleh menyetujui pendaftaran.', 'Akses Ditolak');
+            // Pemeriksaan ini sengaja terpisah dari izin menu Admin.
+            // Admin tidak boleh memanggil alur persetujuan dari antarmuka.
+            if (!currentUser || !canApproveRegistration()) {
+                showModal('Akses ditolak. Hanya Administrator atau Developer aktif yang boleh menyetujui pendaftaran. Admin tidak memiliki kewenangan ini.', 'Akses Ditolak');
                 return;
             }
             const approvedRole = ['admin', 'petugas'].includes(String(req.role || '').toLowerCase()) ? String(req.role).toLowerCase() : 'warga';
