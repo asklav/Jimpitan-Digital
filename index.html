@@ -5544,121 +5544,37 @@
             const memberIds = [...new Set([target.memberId, target.member_id, target.id]
                 .filter(v => v !== undefined && v !== null && String(v).trim() !== '')
                 .map(v => String(v).trim()))];
-            const snapshots = [];
-            const deletedTasks = [];
-            const snapshotKeys = new Set();
+            const canonicalMemberId = String(target.memberId || target.member_id || '').trim();
+            if (!supabaseConfig || !supabaseAuthSession || !navigator.onLine) {
+                showModal('Penghapusan permanen memerlukan konfigurasi Supabase, sesi login aktif, dan koneksi internet. Data belum diubah.', 'Perlu Koneksi Supabase');
+                return;
+            }
+            if (!canonicalMemberId) {
+                showModal('Member ID kanonis anggota tidak ditemukan. Penghapusan dibatalkan agar tidak salah menghapus anggota lain.', 'Member ID Tidak Valid');
+                return;
+            }
 
-            if (supabaseConfig) {
-                if (!supabaseAuthSession || !navigator.onLine) {
-                    showModal('Penghapusan permanen memerlukan sesi Supabase aktif dan koneksi internet. Data belum diubah.', 'Perlu Koneksi Supabase');
-                    return;
+            try {
+                // Satu RPC menjalankan seluruh penghapusan dalam satu transaksi PostgreSQL.
+                // Tidak ada DELETE tabel satu per satu dan tidak ada pemulihan snapshot
+                // yang dapat memasukkan kembali anggota yang sudah dihapus.
+                const rpcResult = await restRequest('rpc/jimpitan_delete_member_permanently', '', {
+                    method: 'POST',
+                    body: {
+                        p_member_id: canonicalMemberId,
+                        p_target_user_id: linkedUserId || null
+                    },
+                    headers: { 'Prefer': 'return=representation' }
+                });
+                const result = Array.isArray(rpcResult) ? rpcResult[0] : rpcResult;
+                if (!result || result.success !== true || String(result.member_id || '') !== canonicalMemberId) {
+                    throw new Error('Fungsi database tidak mengembalikan konfirmasi penghapusan yang valid.');
                 }
-                try {
-                    let linkedProfiles = [];
-                    if (linkedUserId) {
-                        linkedProfiles = await restRequest('jimpitan_admins',
-                            'user_id=eq.' + encodeURIComponent(linkedUserId) + '&select=*');
-                    }
-                    if ((!Array.isArray(linkedProfiles) || !linkedProfiles.length) && targetEmail) {
-                        linkedProfiles = await restRequest('jimpitan_admins',
-                            'email=ilike.' + encodeURIComponent(targetEmail) + '&select=*');
-                    }
-                    const linked = Array.isArray(linkedProfiles)
-                        ? linkedProfiles.find(p => p && p.user_id &&
-                            (!p.member_id || memberIds.includes(String(p.member_id)) ||
-                             String(p.email || '').trim().toLowerCase() === targetEmail))
-                        : null;
-                    if (linked && linked.user_id) linkedUserId = String(linked.user_id);
-
-                    // Ambil salinan baris sebelum penghapusan agar dapat dipulihkan bila salah satu langkah gagal.
-                    const captureAndDelete = async (table, filter) => {
-                        if (!filter) return;
-                        const rows = await restRequest(table, filter + '&select=*');
-                        const found = Array.isArray(rows) ? rows : [];
-                        for (const row of found) {
-                            const key = table + '|' + JSON.stringify(row);
-                            if (!snapshotKeys.has(key)) {
-                                snapshotKeys.add(key);
-                                snapshots.push({ table, row });
-                            }
-                        }
-                        if (found.length) {
-                            await restRequest(table, filter, {
-                                method: 'DELETE',
-                                headers: { 'Prefer': 'return=minimal' }
-                            });
-                            deletedTasks.push({ table, filter });
-                        }
-                        const remaining = await restRequest(table, filter + '&select=*');
-                        if (Array.isArray(remaining) && remaining.length) {
-                            throw new Error('Penghapusan pada ' + table + ' belum terverifikasi. Periksa kebijakan DELETE/SELECT RLS.');
-                        }
-                    };
-
-                    // Hapus tabel anak/riwayat lebih dahulu agar foreign key ke jimpitan_admins tidak menghalangi.
-                    if (linkedUserId) {
-                        await captureAndDelete('jimpitan_petugas_transactions',
-                            'user_id=eq.' + encodeURIComponent(linkedUserId));
-                        await captureAndDelete('jimpitan_admin_permission_history',
-                            'target_user_id=eq.' + encodeURIComponent(linkedUserId));
-                        await captureAndDelete('jimpitan_registration_requests',
-                            'auth_user_id=eq.' + encodeURIComponent(linkedUserId));
-                    }
-                    for (const memberId of memberIds) {
-                        const encoded = encodeURIComponent(memberId);
-                        await captureAndDelete('jimpitan_petugas_transactions', 'member_id=eq.' + encoded);
-                        await captureAndDelete('jimpitan_warga_status', 'member_id=eq.' + encoded);
-                        await captureAndDelete('jimpitan_petugas_members', 'member_id=eq.' + encoded);
-                    }
-                    if (linkedUserId) {
-                        await captureAndDelete('jimpitan_admins', 'user_id=eq.' + encodeURIComponent(linkedUserId));
-                    }
-
-                    // Verifikasi akhir lintas tabel sebelum menghapus data lokal dari tampilan.
-                    const verifyFilters = [];
-                    if (linkedUserId) {
-                        verifyFilters.push(
-                            ['jimpitan_admins', 'user_id=eq.' + encodeURIComponent(linkedUserId)],
-                            ['jimpitan_petugas_transactions', 'user_id=eq.' + encodeURIComponent(linkedUserId)],
-                            ['jimpitan_admin_permission_history', 'target_user_id=eq.' + encodeURIComponent(linkedUserId)],
-                            ['jimpitan_registration_requests', 'auth_user_id=eq.' + encodeURIComponent(linkedUserId)]
-                        );
-                    }
-                    for (const memberId of memberIds) {
-                        const encoded = encodeURIComponent(memberId);
-                        verifyFilters.push(
-                            ['jimpitan_petugas_transactions', 'member_id=eq.' + encoded],
-                            ['jimpitan_warga_status', 'member_id=eq.' + encoded],
-                            ['jimpitan_petugas_members', 'member_id=eq.' + encoded]
-                        );
-                    }
-                    for (const [table, filter] of verifyFilters) {
-                        const left = await restRequest(table, filter + '&select=*');
-                        if (Array.isArray(left) && left.length) {
-                            throw new Error('Masih ditemukan baris terkait di ' + table + '. Penghapusan belum dianggap berhasil.');
-                        }
-                    }
-                } catch (err) {
-                    const restoreErrors = [];
-                    // Upsert mencegah duplikasi jika sebagian baris ternyata belum sempat terhapus.
-                    for (const table of [...new Set(snapshots.map(x => x.table))]) {
-                        const rows = snapshots.filter(x => x.table === table).map(x => x.row);
-                        if (!rows.length) continue;
-                        try {
-                            await restRequest(table, '', {
-                                method: 'POST',
-                                headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-                                body: rows
-                            });
-                        } catch (restoreErr) {
-                            restoreErrors.push(table + ': ' + (restoreErr.message || restoreErr));
-                        }
-                    }
-                    showModal('Penghapusan permanen dibatalkan karena Supabase gagal atau verifikasi belum berhasil. Detail: ' +
-                        (err && err.message ? err.message : String(err)) +
-                        (restoreErrors.length ? ' Pemulihan data juga mengalami kendala: ' + restoreErrors.join('; ') : ''), 'Penghapusan Gagal');
-                    return;
-                }
+                if (result.user_id) linkedUserId = String(result.user_id);
+            } catch (err) {
+                showModal('Penghapusan Supabase gagal. Tidak ada perubahan lokal yang dilakukan. Detail: ' +
+                    (err && err.message ? err.message : String(err)), 'Penghapusan Gagal');
+                return;
             }
 
             const previousDb = JSON.parse(JSON.stringify(db));
@@ -5677,41 +5593,21 @@
             renderUserTable();
             renderDashboardData();
 
+            let snapshotSyncWarning = '';
             if (supabaseAuthSession && supabaseConfig) {
                 try {
                     const syncOk = await syncAllToCloud();
                     if (syncOk !== true || localDirty) {
-                        throw lastCloudSyncError || new Error('Sinkronisasi belum terkonfirmasi. Periksa status cloud dan coba lagi.');
+                        throw lastCloudSyncError || new Error('Sinkronisasi snapshot belum terkonfirmasi.');
                     }
                 } catch (err) {
-                    const restoreErrors = [];
-                    // Pulihkan profil induk lebih dahulu agar foreign key riwayat/anak tetap valid.
-                    const restoreOrder = [...new Set(snapshots.map(x => x.table))].sort((a, b) =>
-                        (a === 'jimpitan_admins' ? -1 : 0) - (b === 'jimpitan_admins' ? -1 : 0));
-                    for (const table of restoreOrder) {
-                        const rows = snapshots.filter(x => x.table === table).map(x => x.row);
-                        if (!rows.length) continue;
-                        try {
-                            await restRequest(table, '', {
-                                method: 'POST',
-                                headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-                                body: rows
-                            });
-                        } catch (restoreErr) {
-                            restoreErrors.push(table + ': ' + (restoreErr.message || restoreErr));
-                        }
-                    }
-                    db = previousDb;
-                    saveDB();
-                    renderUserTable();
-                    renderDashboardData();
-                    showModal('Data lokal dipulihkan karena sinkronisasi snapshot belum terkonfirmasi.' +
-                        (restoreErrors.length ? ' Pemulihan Supabase juga mengalami kendala: ' + restoreErrors.join('; ') : ' Data sumber Supabase telah diminta untuk dipulihkan.') +
-                        ' Detail: ' + (err && err.message ? err.message : String(err || 'Kesalahan tidak diketahui')), 'Sinkronisasi Gagal');
-                    return;
+                    // Penghapusan sumber sudah committed di PostgreSQL. Jangan pulihkan
+                    // data lokal atau mengirim ulang baris anggota yang sudah dihapus.
+                    snapshotSyncWarning = ' Penghapusan pada tabel sumber Supabase sudah berhasil, tetapi pembaruan snapshot aplikasi belum terkonfirmasi. Jangan menghapus ulang; muat ulang setelah koneksi stabil. Detail sinkronisasi: ' +
+                        (err && err.message ? err.message : String(err));
                 }
             }
-            showModal('Penghapusan terverifikasi. Baris terkait telah dihapus dari jimpitan_warga_status, jimpitan_petugas_members, jimpitan_petugas_transactions, jimpitan_admin_permission_history, jimpitan_registration_requests, dan jimpitan_admins. Akun autentikasi Supabase (Authentication > Users) tidak dihapus oleh HTML ini; penghapusan Auth memerlukan fungsi server khusus.', 'Data Dihapus');
+            showModal('Penghapusan permanen telah dikonfirmasi oleh fungsi database. Baris terkait telah dihapus dari jimpitan_warga_status, jimpitan_petugas_members, jimpitan_petugas_transactions, jimpitan_admin_permission_history, jimpitan_registration_requests, dan jimpitan_admins. Akun autentikasi Supabase (Authentication > Users) belum dihapus dan memerlukan fungsi server khusus.' + snapshotSyncWarning, snapshotSyncWarning ? 'Penghapusan Sumber Berhasil' : 'Data Dihapus');
         }
 
         function renderActivityLogTable() {
