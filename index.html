@@ -1285,7 +1285,7 @@
     <script>
         // Global State & User Current
         // Administrator setara Developer untuk operasional, tetapi pengaturan global/teknis tetap khusus Developer.
-        // Admin dapat melihat permohonan pendaftaran, tetapi tidak memiliki kewenangan memutuskan persetujuan.
+        // Panel pendaftaran hanya untuk Administrator dan Developer; Admin biasa tidak melihatnya.
         // Normalisasi role agar variasi huruf besar/kecil atau spasi dari profil cloud
         // tidak menyebabkan dashboard Administrator kehilangan panel persetujuan.
         function getCurrentRole() { return String(currentUser?.role || '').trim().toLowerCase(); }
@@ -3464,7 +3464,10 @@
         async function loadRegistrationRequests() {
             const panel = document.getElementById('registration-approval-panel');
             const list = document.getElementById('registration-approval-list');
-            if (!panel || !list || !currentUser || !isAdminOrDeveloper()) return;
+            if (!panel || !list || !currentUser || !['administrator', 'developer'].includes(getCurrentRole())) {
+                if (panel) { panel.classList.add('hidden'); panel.style.display = 'none'; panel.setAttribute('aria-hidden', 'true'); }
+                return;
+            }
             panel.classList.remove('hidden');
             list.textContent = 'Memuat permohonan…';
             try {
@@ -3633,13 +3636,27 @@
                 petugasSchedulePollTimer = null;
             }
             const approvalPanel = document.getElementById('registration-approval-panel');
-            const canViewRegistrationRequests = isAdminOrDeveloper();
+            // Normalisasi role dan paksa panel persetujuan tampil pada dashboard
+            // Administrator/Developer saja (Admin biasa dikecualikan). Jangan biarkan class hidden atau style inline
+            // dari render sebelumnya membuat panel tetap tidak terlihat.
+            const approvalRole = String(currentUser && currentUser.role || '').trim().toLowerCase();
+            const canViewRegistrationRequests = ['administrator', 'developer'].includes(approvalRole);
             if (approvalPanel) {
-                approvalPanel.classList.toggle('hidden', !canViewRegistrationRequests);
                 if (canViewRegistrationRequests) {
-                    loadRegistrationRequests();
+                    approvalPanel.classList.remove('hidden');
+                    approvalPanel.style.display = 'block';
+                    approvalPanel.setAttribute('aria-hidden', 'false');
+                    loadRegistrationRequests().catch(err => {
+                        const list = document.getElementById('registration-approval-list');
+                        if (list) list.textContent = 'Panel tampil, tetapi gagal mengambil data pendaftaran: ' + String(err.message || err);
+                        console.error('loadRegistrationRequests gagal:', err);
+                    });
                     // Sinkronisasi profil berjalan terpisah; kegagalannya tidak menyembunyikan panel.
                     syncRegisteredProfilesToMembers().catch(err => console.warn('Sinkronisasi profil setelah dashboard dibuka gagal:', err));
+                } else {
+                    approvalPanel.classList.add('hidden');
+                    approvalPanel.style.display = 'none';
+                    approvalPanel.setAttribute('aria-hidden', 'true');
                 }
             }
 
