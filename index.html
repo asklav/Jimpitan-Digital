@@ -739,6 +739,9 @@
                         <button onclick="pindahTabAdmin('tab-petugas-schedule')" id="btn-tab-petugas-schedule" class="admin-tab-btn px-5 py-3 font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer flex items-center whitespace-nowrap transition">
                             <i class="fa-solid fa-calendar-days mr-2"></i> Jadwal Petugas
                         </button>
+                        <button onclick="pindahTabAdmin('tab-arrears')" id="btn-tab-arrears" class="admin-tab-btn px-5 py-3 font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer flex items-center whitespace-nowrap transition">
+                            <i class="fa-solid fa-file-invoice-dollar mr-2"></i> Tunggakan Iuran
+                        </button>
                         <button onclick="pindahTabAdmin('tab-payment-settings')" id="btn-tab-payment-settings" class="admin-tab-btn admin-only px-5 py-3 font-semibold text-xs text-slate-400 hover:text-slate-200 cursor-pointer flex items-center whitespace-nowrap transition">
                             <i class="fa-solid fa-wallet mr-2"></i> Pengaturan Pembayaran
                         </button>
@@ -812,6 +815,30 @@
                                 </table>
                             </div>
                         </div>
+                    </div>
+
+                    <!-- TAB: PERHITUNGAN TUNGGAKAN IURAN -->
+                    <div id="tab-arrears" class="admin-tab-content hidden space-y-6">
+                        <section class="rounded-2xl border border-amber-500/20 bg-amber-950/10 p-5 sm:p-6 space-y-4">
+                            <div><h3 class="text-lg font-bold text-amber-300"><i class="fa-solid fa-file-invoice-dollar mr-2"></i>Perhitungan Tunggakan Iuran per Anggota</h3>
+                            <p class="text-xs text-slate-400 mt-1">Kewajiban dihitung sejak tanggal mulai program Jimpitan Digital sampai hari ini, menggunakan nominal iuran wajib harian setiap anggota.</p></div>
+                            <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
+                                <div class="flex-1"><label for="arrears-program-start" class="block text-xs text-slate-300 mb-1">Tanggal Mulai Program Jimpitan Digital</label><input id="arrears-program-start" type="date" class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
+                                <button type="button" onclick="saveArrearsProgramStart()" class="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-3 text-xs font-bold text-white"><i class="fa-solid fa-floppy-disk mr-1"></i>Simpan Tanggal</button>
+                                <button type="button" onclick="renderArrearsReport()" class="rounded-lg bg-slate-700 hover:bg-slate-600 px-4 py-3 text-xs font-bold text-white"><i class="fa-solid fa-rotate mr-1"></i>Hitung Ulang</button>
+                            </div>
+                            <p class="text-[11px] text-slate-500">Tanggal mulai program disimpan bersama data aplikasi dan disinkronkan ke cloud. Pastikan tanggal ini benar sebelum menggunakan laporan.</p>
+                        </section>
+                        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="rounded-xl border border-slate-800 bg-slate-900 p-4"><p class="text-xs text-slate-400">Total Tunggakan</p><p id="arrears-total-amount" class="text-2xl font-extrabold text-rose-300 mt-1">Rp 0</p></div>
+                            <div class="rounded-xl border border-slate-800 bg-slate-900 p-4"><p class="text-xs text-slate-400">Anggota Menunggak</p><p id="arrears-member-count" class="text-2xl font-extrabold text-white mt-1">0</p></div>
+                            <div class="rounded-xl border border-slate-800 bg-slate-900 p-4"><p class="text-xs text-slate-400">Total Hari Belum Dibayar</p><p id="arrears-day-count" class="text-2xl font-extrabold text-white mt-1">0 hari</p></div>
+                        </section>
+                        <section class="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-bold text-white">Rincian Tunggakan Anggota</h3><p id="arrears-period-label" class="text-[11px] text-slate-500 mt-1">Tanggal program belum ditetapkan.</p></div><div class="flex gap-2"><select id="arrears-filter" onchange="renderArrearsReport()" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white"><option value="all">Semua Anggota</option><option value="unpaid">Masih Menunggak</option><option value="paid">Lunas</option></select><button onclick="printArrearsReport()" class="rounded-lg bg-emerald-700 hover:bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><i class="fa-solid fa-print mr-1"></i>Cetak</button></div></div>
+                            <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead><tr class="border-b border-slate-700 text-slate-400"><th class="p-3">Anggota</th><th class="p-3">Nominal/Hari</th><th class="p-3">Kewajiban</th><th class="p-3">Terbayar</th><th class="p-3">Hari Tertunggak</th><th class="p-3">Jumlah Tunggakan</th><th class="p-3">Mulai Menunggak</th></tr></thead><tbody id="arrears-table-body"><tr><td colspan="7" class="p-4 text-center text-slate-500">Tetapkan tanggal mulai program untuk menghitung tunggakan.</td></tr></tbody></table></div>
+                            <p class="text-[10px] text-slate-500">Pembayaran yang dihitung adalah transaksi setoran berjenis Masuk yang sudah tercatat pada buku transaksi. Bukti transfer/QRIS yang masih menunggu verifikasi tidak mengurangi tunggakan. Setelah pembayaran disetujui, pastikan transaksi masuk juga tercatat di buku transaksi.</p>
+                        </section>
                     </div>
 
                     <!-- TAB: PENJADWALAN PENGAMBILAN JIMPITAN -->
@@ -4886,6 +4913,116 @@
             } catch (err) { showModal('Gagal mengubah peran: ' + String(err.message || err), 'Gagal'); }
         }
 
+        function formatArrearsMoney(value) { return 'Rp ' + Math.max(0, Number(value) || 0).toLocaleString('id-ID'); }
+        function dateOnlyUtc(value) {
+            const m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            return m ? Date.UTC(Number(m[1]), Number(m[2])-1, Number(m[3])) : NaN;
+        }
+        function dayDiffInclusive(start, end) {
+            const a = dateOnlyUtc(start), b = dateOnlyUtc(end);
+            return Number.isFinite(a) && Number.isFinite(b) && b >= a ? Math.floor((b-a)/86400000)+1 : 0;
+        }
+        function getArrearsEligibleMembers() {
+            return (Array.isArray(db.users) ? db.users : []).filter(u => u && u.isActive !== false && !['admin','administrator','developer','petugas'].includes(String(u.role || 'warga').toLowerCase()));
+        }
+        function calculateMemberArrears(user, programStart, today) {
+            const daily = Math.max(0, Number(user.dailyNominal || user.daily_nominal || 0));
+            const dueDays = dayDiffInclusive(programStart, today);
+            const dueAmount = dueDays * daily;
+            const ids = new Set([user.id, user.memberId, user.member_id].filter(v => v != null && String(v).trim() !== '').map(String));
+            const paidAmount = (Array.isArray(db.jimpitan) ? db.jimpitan : []).reduce((sum, tx) => {
+                if (String(tx.type || '').toLowerCase() !== 'masuk') return sum;
+                const txIds = [tx.userId, tx.user_id, tx.memberId, tx.member_id].filter(v => v != null).map(String);
+                if (!txIds.some(id => ids.has(id))) return sum;
+                const txDate = getRecordDateString(tx);
+                if (!txDate || txDate < programStart || txDate > today) return sum;
+                return sum + Math.max(0, Number(tx.amount || 0));
+            }, 0);
+            const outstanding = Math.max(0, dueAmount - paidAmount);
+            const unpaidDays = daily > 0 ? Math.ceil(outstanding / daily) : 0;
+            const coveredDays = daily > 0 ? Math.min(dueDays, Math.floor(paidAmount / daily)) : 0;
+            const arrearsStart = outstanding > 0 ? new Date(dateOnlyUtc(programStart) + coveredDays * 86400000).toISOString().slice(0,10) : '-';
+            return { user, daily, dueDays, dueAmount, paidAmount, outstanding, unpaidDays, startDate: arrearsStart };
+        }
+        async function loadArrearsProgramSettings(options = {}) {
+            if (!isAdminOrDeveloper()) return false;
+            try {
+                const rows = await restRequest('rpc/jimpitan_get_program_settings', '', { method: 'POST', body: {} });
+                const setting = Array.isArray(rows) ? rows[0] : rows;
+                const start = setting && setting.program_start_date ? String(setting.program_start_date).slice(0,10) : '';
+                db.programStartDate = start;
+                const input = document.getElementById('arrears-program-start');
+                if (input) input.value = start;
+                renderArrearsReport();
+                return true;
+            } catch (err) {
+                console.error('Gagal mengambil pengaturan program dari Supabase:', err);
+                if (!options.silent) showModal('Pengaturan tanggal mulai program gagal dibaca dari Supabase: ' + err.message, 'Gagal Memuat Pengaturan');
+                renderArrearsReport();
+                return false;
+            }
+        }
+
+        function renderArrearsReport() {
+            if (!isAdminOrDeveloper()) return;
+            const input = document.getElementById('arrears-program-start');
+            const start = String(db.programStartDate || '').slice(0,10);
+            if (input && input.value !== start) input.value = start;
+            const tbody = document.getElementById('arrears-table-body');
+            if (!tbody) return;
+            if (!start) {
+                tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-amber-300">Tanggal mulai program belum ditetapkan. Pilih tanggal di atas lalu klik Simpan Tanggal.</td></tr>';
+                document.getElementById('arrears-period-label').textContent = 'Tanggal program belum ditetapkan.';
+                document.getElementById('arrears-total-amount').textContent = 'Rp 0';
+                document.getElementById('arrears-member-count').textContent = '0';
+                document.getElementById('arrears-day-count').textContent = '0 hari';
+                return;
+            }
+            const today = getTodayDateString();
+            if (!dateOnlyUtc(start) || start > today) {
+                tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-amber-300">Tanggal mulai program tidak valid atau masih di masa depan.</td></tr>';
+                return;
+            }
+            const rows = getArrearsEligibleMembers().map(u => calculateMemberArrears(u, start, today));
+            const filter = document.getElementById('arrears-filter')?.value || 'all';
+            const filtered = rows.filter(r => filter === 'unpaid' ? r.outstanding > 0 : filter === 'paid' ? r.outstanding <= 0 : true).sort((a,b) => b.outstanding-a.outstanding || String(a.user.name||'').localeCompare(String(b.user.name||''),'id'));
+            const total = rows.reduce((n,r)=>n+r.outstanding,0);
+            const owing = rows.filter(r=>r.outstanding>0);
+            document.getElementById('arrears-total-amount').textContent = formatArrearsMoney(total);
+            document.getElementById('arrears-member-count').textContent = String(owing.length);
+            document.getElementById('arrears-day-count').textContent = owing.reduce((n,r)=>n+r.unpaidDays,0).toLocaleString('id-ID')+' hari';
+            document.getElementById('arrears-period-label').textContent = 'Periode kewajiban: '+start+' s.d. '+today+' (inklusif)';
+            tbody.innerHTML = filtered.length ? filtered.map(r => `<tr class="border-b border-slate-800/80"><td class="p-3"><strong class="text-white">${escapeHtml(r.user.name || 'Anggota')}</strong><div class="text-[10px] text-slate-500">${escapeHtml(r.user.memberId || r.user.member_id || r.user.id || '')} · ${escapeHtml(r.user.address || '-')}</div></td><td class="p-3 whitespace-nowrap">${formatArrearsMoney(r.daily)}</td><td class="p-3 whitespace-nowrap">${formatArrearsMoney(r.dueAmount)}</td><td class="p-3 whitespace-nowrap text-emerald-300">${formatArrearsMoney(r.paidAmount)}</td><td class="p-3">${r.unpaidDays.toLocaleString('id-ID')} hari</td><td class="p-3 whitespace-nowrap font-bold ${r.outstanding>0?'text-rose-300':'text-emerald-300'}">${formatArrearsMoney(r.outstanding)}</td><td class="p-3 whitespace-nowrap">${r.startDate}</td></tr>`).join('') : '<tr><td colspan="7" class="p-4 text-center text-slate-500">Tidak ada anggota pada filter ini.</td></tr>';
+        }
+        async function saveArrearsProgramStart() {
+            if (!isAdminOrDeveloper()) { showModal('Fitur tunggakan hanya untuk Administrator, Admin, dan Developer.','Akses Ditolak'); return; }
+            const input = document.getElementById('arrears-program-start');
+            const value = String(input?.value || '').trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > getTodayDateString()) { showModal('Pilih tanggal mulai program yang valid dan tidak melebihi hari ini.','Tanggal Tidak Valid'); return; }
+            if (db.programStartDate && db.programStartDate !== value && !confirm('Mengubah tanggal mulai program akan menghitung ulang seluruh tunggakan anggota. Lanjutkan?')) return;
+            try {
+                await restRequest('rpc/jimpitan_set_program_start_date', '', { method: 'POST', body: { p_start_date: value } });
+                db.programStartDate = value;
+                if (!saveDB()) return;
+                renderArrearsReport();
+                showModal('Tanggal mulai program berhasil disimpan di Supabase. Perhitungan tunggakan telah diperbarui.', 'Tanggal Program Tersimpan');
+            } catch (err) {
+                console.error('Gagal menyimpan tanggal mulai program ke Supabase:', err);
+                showModal('Tanggal mulai program gagal disimpan ke Supabase: ' + err.message + '. Data lokal tidak diubah.', 'Penyimpanan Supabase Gagal');
+            }
+        }
+        function printArrearsReport() {
+            if (!isAdminOrDeveloper()) return;
+            const start = db.programStartDate || '';
+            if (!start) { showModal('Tetapkan tanggal mulai program terlebih dahulu.','Laporan Belum Siap'); return; }
+            const today = getTodayDateString();
+            const rows = getArrearsEligibleMembers().map(u=>calculateMemberArrears(u,start,today)).filter(r=>r.outstanding>0).sort((a,b)=>b.outstanding-a.outstanding);
+            const body = rows.map(r=>`<tr><td>${escapeHtml(r.user.name||'Anggota')}</td><td>${escapeHtml(r.user.memberId||r.user.member_id||r.user.id||'')}</td><td>${r.dueDays}</td><td>${formatArrearsMoney(r.dueAmount)}</td><td>${formatArrearsMoney(r.paidAmount)}</td><td>${r.unpaidDays}</td><td>${formatArrearsMoney(r.outstanding)}</td></tr>`).join('');
+            const w = window.open('', '_blank'); if (!w) { showModal('Izinkan pop-up browser untuk mencetak laporan.','Pop-up Diblokir'); return; }
+            w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Laporan Tunggakan Iuran</title><style>body{font:12px Arial,sans-serif;padding:24px;color:#111}h1{font-size:20px}table{border-collapse:collapse;width:100%;margin-top:18px}th,td{border:1px solid #bbb;padding:8px;text-align:left}th{background:#eee}.meta{color:#444}</style></head><body><h1>Laporan Tunggakan Iuran Jimpitan Digital</h1><p class="meta">Periode: ${start} s.d. ${today}</p><p class="meta">Total anggota menunggak: ${rows.length} · Total tunggakan: ${formatArrearsMoney(rows.reduce((n,r)=>n+r.outstanding,0))}</p><table><thead><tr><th>Nama</th><th>ID Anggota</th><th>Hari wajib</th><th>Kewajiban</th><th>Terbayar</th><th>Hari tertunggak</th><th>Tunggakan</th></tr></thead><tbody>${body||'<tr><td colspan="7">Tidak ada tunggakan.</td></tr>'}</tbody></table><script>window.onload=()=>window.print()<\/script></body></html>`);
+            w.document.close();
+        }
+
         function pindahTabAdmin(tabId) {
             if (tabId === 'tab-access-control' && !canOpenAccessControl()) { showModal('Menu Hak Akses hanya tersedia untuk Developer, Administrator, dan Admin.', 'Akses Ditolak'); return; }
             if (tabId === 'tab-ui-settings' && !requireDeveloper('Menu Tampilan & Logo hanya tersedia untuk Developer.')) return;
@@ -4902,6 +5039,7 @@
             }
             if (tabId === 'tab-manage-users') loadRoleManagementMembers();
             if (tabId === 'tab-access-control') loadAccessControlPanel();
+            if (tabId === 'tab-arrears') { if (!isAdminOrDeveloper()) { showModal('Laporan tunggakan hanya tersedia untuk Administrator, Admin, dan Developer.','Akses Ditolak'); return; } loadArrearsProgramSettings(); }
             document.querySelectorAll('.admin-tab-content').forEach(el => el.classList.add('hidden'));
             document.querySelectorAll('.admin-tab-btn').forEach(btn => {
                 btn.classList.remove('text-indigo-400', 'border-b-2', 'border-indigo-500');
