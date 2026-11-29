@@ -1315,7 +1315,8 @@
         // tidak menyebabkan dashboard Administrator kehilangan panel persetujuan.
         function getCurrentRole() { return String(currentUser?.role || '').trim().toLowerCase(); }
         function isDeveloper() { return !!currentUser && getCurrentRole() === 'developer'; }
-        function isAdminOrDeveloper() { return !!currentUser && ['admin', 'administrator', 'developer'].includes(getCurrentRole()); }
+        function isAdminOrDeveloper() { return !!currentUser && ['admin', 'administrator', 'developer'].includes(String(currentUser.role || '').toLowerCase()); }
+
         function isAdministrator() { return !!currentUser && getCurrentRole() === 'administrator'; }
         function canApproveRegistration() { return isDeveloper() || isAdministrator(); }
         function canOpenAccessControl() { return !!currentUser && ['developer', 'administrator', 'admin'].includes(getCurrentRole()); }
