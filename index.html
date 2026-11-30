@@ -1345,6 +1345,29 @@
         if (!currentUser || typeof currentUser !== 'object' || Array.isArray(currentUser)) currentUser = null;
         let html5QrcodeScanner = null;
 
+        // Penanda permanen untuk anggota yang telah dihapus. ID ini dimasukkan setelah
+        // pengguna mengonfirmasi bahwa sumber database dan snapshot cloud sudah bersih.
+        // Penanda disimpan di snapshot agar data lokal/cloud lama tidak menghidupkannya lagi.
+        const LEGACY_DELETED_MEMBER_IDS = ['W-24672E681BAF'];
+        function getDeletedMemberIds(payload = db) {
+            return new Set([
+                ...LEGACY_DELETED_MEMBER_IDS,
+                ...(Array.isArray(payload?.deletedMemberIds) ? payload.deletedMemberIds : [])
+            ].map(v => String(v || '').trim()).filter(Boolean));
+        }
+        function memberIdentifierOf(user) {
+            return String(user?.memberId ?? user?.member_id ?? user?.id ?? '').trim();
+        }
+        function filterDeletedMembers(payload) {
+            if (!payload || typeof payload !== 'object') return payload;
+            const deleted = getDeletedMemberIds(payload);
+            payload.deletedMemberIds = Array.from(deleted);
+            if (Array.isArray(payload.users)) {
+                payload.users = payload.users.filter(user => !deleted.has(memberIdentifierOf(user)));
+            }
+            return payload;
+        }
+
         // Global DB State
         let db = safeParseLocalStorage('jimpitan_db', null) || {
             users: [
@@ -1360,6 +1383,14 @@
         if (!Array.isArray(db.jimpitan)) db.jimpitan = [];
         if (!Array.isArray(db.resetRequests)) db.resetRequests = [];
         if (!Array.isArray(db.activities)) db.activities = [];
+        if (!Array.isArray(db.deletedMemberIds)) db.deletedMemberIds = [];
+        // Bersihkan salinan lokal lama untuk ID yang sudah dipastikan terhapus di Supabase.
+        const hadLegacyMemberTombstone = db.deletedMemberIds.map(v => String(v)).includes('W-24672E681BAF');
+        filterDeletedMembers(db);
+        try {
+            localStorage.setItem('jimpitan_db', JSON.stringify(db));
+            if (!hadLegacyMemberTombstone) localStorage.setItem('jimpitan_cloud_dirty', '1');
+        } catch (_) {}
 
         db.users = db.users.filter(u => u && typeof u === 'object' && !Array.isArray(u)).map(u => {
             const { pass, ...safeUser } = u; 
@@ -2070,11 +2101,22 @@
                 if (!Array.isArray(db.jimpitan)) db.jimpitan = [];
                 if (!Array.isArray(db.resetRequests)) db.resetRequests = [];
                 if (!Array.isArray(db.activities)) db.activities = [];
+                if (!Array.isArray(db.deletedMemberIds)) db.deletedMemberIds = [];
+                const cloudHasLegacyMemberTombstone = db.deletedMemberIds.map(v => String(v)).includes('W-24672E681BAF');
+                filterDeletedMembers(db);
 
                 updateAllUsersPaymentStatus();
                 localStorage.setItem('jimpitan_db', JSON.stringify(db));
                 localDirty = false;
                 localStorage.removeItem('jimpitan_cloud_dirty');
+                // Jika snapshot cloud belum mengenal tombstone, kirimkan penanda ini
+                // kembali ke cloud agar perangkat lain tidak memulihkan anggota lama.
+                if (!cloudHasLegacyMemberTombstone && currentUser && isAdminOrDeveloper() && supabaseAuthSession) {
+                    localDirty = true;
+                    localChangeVersion++;
+                    localStorage.setItem('jimpitan_cloud_dirty', '1');
+                    scheduleCloudSync();
+                }
             } finally {
                 applyingCloudData = false;
             }
@@ -2244,6 +2286,15 @@
                 ...(Array.isArray(localPayload?.deletedJimpitanIds) ? localPayload.deletedJimpitanIds : [])
             ].map(v => String(v)));
             merged.deletedJimpitanIds = Array.from(deletedIds);
+            const deletedMemberIds = new Set([
+                ...LEGACY_DELETED_MEMBER_IDS,
+                ...(Array.isArray(cloudPayload?.deletedMemberIds) ? cloudPayload.deletedMemberIds : []),
+                ...(Array.isArray(localPayload?.deletedMemberIds) ? localPayload.deletedMemberIds : [])
+            ].map(v => String(v || '').trim()).filter(Boolean));
+            merged.deletedMemberIds = Array.from(deletedMemberIds);
+            if (Array.isArray(merged.users)) {
+                merged.users = merged.users.filter(user => !deletedMemberIds.has(memberIdentifierOf(user)));
+            }
             if (deletedIds.size && Array.isArray(merged.jimpitan)) {
                 merged.jimpitan = merged.jimpitan.filter(row =>
                     ![row?.id, row?.clientId, row?.client_id].some(v => v !== undefined && v !== null && deletedIds.has(String(v)))
@@ -2735,10 +2786,12 @@
             );
             if (!Array.isArray(rows)) throw new Error('Respons jimpitan_warga_status bukan daftar.');
             if (!Array.isArray(db.users)) db.users = [];
+            const deletedMemberIds = getDeletedMemberIds(db);
             let changed = false;
             for (const row of rows) {
                 if (row.member_id == null || String(row.member_id).trim() === '') continue;
                 const memberId = String(row.member_id).trim();
+                if (deletedMemberIds.has(memberId)) continue;
                 let user = db.users.find(u =>
                     String(u.memberId ?? u.member_id ?? u.id ?? '').trim() === memberId
                 );
@@ -3406,8 +3459,10 @@
                     console.warn('Data alamat dari pengajuan tidak dapat dimuat:', requestErr);
                 }
 
+                const deletedMemberIds = getDeletedMemberIds(db);
+
                 // Pulihkan pendaftaran warga approved yang belum memiliki baris status.
-                // INSERT mengabaikan konflik PK, lalu baris dibaca dan identitasnya diverifikasi.
+                // ID yang sudah ditandai terhapus tidak boleh dibuat ulang oleh pemulihan profil.
                 for (const request of requests) {
                     if (!request || request.status !== 'approved' || request.role !== 'warga' || !request.auth_user_id) continue;
                     const profile = profiles.find(p => p && String(p.user_id) === String(request.auth_user_id));
@@ -3417,6 +3472,7 @@
                         // ID deterministik; pengulangan sinkronisasi tidak membuat ID baru.
                         canonicalId = 'W-' + String(request.auth_user_id).replace(/-/g, '').toUpperCase().slice(0, 12);
                     }
+                    if (deletedMemberIds.has(canonicalId)) continue;
                     const byId = wargaStatusRows.filter(row => String(row.member_id) === canonicalId);
                     if (byId.length > 1) throw new Error('ID ' + canonicalId + ' muncul lebih dari sekali di jimpitan_warga_status. Perbaiki duplikasi sebelum sinkronisasi.');
                     if (byId.length === 1) {
@@ -3491,6 +3547,7 @@
                     let displayName = profile.display_name || (request && request.display_name) || (profile.email || 'Anggota').split('@')[0];
                     let address = (request && request.address) || (user && user.address) || (profile.role === 'admin' ? 'Administrator' : '');
                     let memberId = profile.member_id || (request && request.member_id) || null;
+                    if (memberId && deletedMemberIds.has(String(memberId).trim())) continue;
 
                     // Semua role wajib memiliki baris status dengan ID kanonis yang sama.
                     // Untuk admin/petugas, jangan menebak ID dari nama: harus cocok persis.
@@ -5538,7 +5595,7 @@
                 showModal('Akun yang sedang digunakan untuk login tidak dapat dihapus dari sesi ini.', 'Aksi Ditolak');
                 return;
             }
-            if (!confirm(`HAPUS PERMANEN anggota ${target.name} (${targetEmail || target.username || target.id})? Data keanggotaan, profil, transaksi, riwayat izin, dan permohonan pendaftaran terkait akan dihapus dari Supabase. Tindakan ini tidak dapat dibatalkan.`)) return;
+            if (!confirm(`HAPUS PERMANEN anggota ${target.name} (${targetEmail || target.username || target.id})? Profil dan data keanggotaan terkait akan dihapus dari Supabase. Riwayat transaksi pada snapshot aplikasi tetap dipertahankan. Tindakan ini tidak dapat dibatalkan.`)) return;
 
             let linkedUserId = String(target.authUid || target.auth_uid || '').trim();
             const memberIds = [...new Set([target.memberId, target.member_id, target.id]
@@ -5579,12 +5636,13 @@
 
             const previousDb = JSON.parse(JSON.stringify(db));
             db.users.splice(idx, 1);
-            if (Array.isArray(db.jimpitan)) {
-                db.jimpitan = db.jimpitan.filter(r => {
-                    const ref = String(r.memberId ?? r.member_id ?? r.userId ?? r.user_id ?? '');
-                    return !memberIds.includes(ref) && (!linkedUserId || ref !== linkedUserId);
-                });
-            }
+            // Simpan tombstone agar anggota tidak dipulihkan dari snapshot/perangkat lama.
+            if (!Array.isArray(db.deletedMemberIds)) db.deletedMemberIds = [];
+            db.deletedMemberIds = Array.from(new Set([
+                ...db.deletedMemberIds.map(v => String(v)),
+                canonicalMemberId
+            ]));
+            // Riwayat setoran tidak dihapus dari snapshot lokal saat profil anggota dihapus.
             if (Array.isArray(db.activities)) {
                 db.activities.push({ id: Date.now(), date: makeRecordTimestamp(new Date()), actor: currentUser.name || 'Admin', action: `Hapus permanen seluruh data anggota: ${target.name}` });
             }
@@ -5607,7 +5665,7 @@
                         (err && err.message ? err.message : String(err));
                 }
             }
-            showModal('Penghapusan permanen telah dikonfirmasi oleh fungsi database. Baris terkait telah dihapus dari jimpitan_warga_status, jimpitan_petugas_members, jimpitan_petugas_transactions, jimpitan_admin_permission_history, jimpitan_registration_requests, dan jimpitan_admins. Akun autentikasi Supabase (Authentication > Users) belum dihapus dan memerlukan fungsi server khusus.' + snapshotSyncWarning, snapshotSyncWarning ? 'Penghapusan Sumber Berhasil' : 'Data Dihapus');
+            showModal('Penghapusan profil anggota telah dikonfirmasi oleh fungsi database. Penanda penghapusan disimpan agar anggota tidak dibuat ulang dari snapshot lama. Riwayat transaksi yang ada di snapshot aplikasi tetap dipertahankan. Akun autentikasi Supabase (Authentication > Users) belum dihapus dan memerlukan fungsi server khusus.' + snapshotSyncWarning, snapshotSyncWarning ? 'Penghapusan Sumber Berhasil' : 'Data Dihapus');
         }
 
         function renderActivityLogTable() {
