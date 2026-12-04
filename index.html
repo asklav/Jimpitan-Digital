@@ -823,11 +823,15 @@
                         <div id="payment-admin-panel" class="hidden rounded-2xl border border-indigo-500/25 bg-indigo-950/10 p-5 sm:p-6 space-y-4">
                             <div><h3 class="text-lg font-bold text-indigo-300"><i class="fa-solid fa-wallet mr-2"></i>Pengaturan Pembayaran</h3><p class="text-xs text-slate-400 mt-1">Atur QRIS dan rekening tujuan yang akan ditampilkan kepada warga, serta verifikasi bukti pembayaran masuk.</p></div>
                             <form id="payment-settings-form" onsubmit="savePaymentSettings(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div class="sm:col-span-2"><label class="block text-xs text-slate-400 mb-1">URL gambar QRIS</label><input id="payment-qris-url" type="url" placeholder="https://domain-anda/qr-pembayaran.png" class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
-                                <div><label class="block text-xs text-slate-400 mb-1">Nama Bank</label><input id="payment-bank-name" maxlength="80" placeholder="BCA / BRI / Mandiri" class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
-                                <div><label class="block text-xs text-slate-400 mb-1">Nomor Rekening</label><input id="payment-bank-account" maxlength="40" placeholder="Nomor rekening" class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
-                                <div><label class="block text-xs text-slate-400 mb-1">Atas Nama</label><input id="payment-bank-owner" maxlength="100" placeholder="Nama pemilik rekening" class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
-                                <div><label class="block text-xs text-slate-400 mb-1">Petunjuk pembayaran (opsional)</label><input id="payment-instructions" maxlength="250" placeholder="Cantumkan nama dan blok rumah" class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
+                                <div class="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950/70 p-3 space-y-2">
+                                    <label class="block text-xs text-slate-300 font-semibold">Foto QRIS (JPG/PNG, maksimal 5 MB)</label>
+                                    <input id="payment-qris-file" type="file" accept="image/jpeg,image/png" class="w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-2 file:text-white">
+                                    <img id="payment-qris-preview" class="hidden max-h-44 rounded-lg bg-white p-2 object-contain" alt="Pratinjau QRIS">
+                                    <p class="text-[10px] text-slate-500">Pilih foto QRIS langsung dari perangkat. Tidak perlu memasukkan URL.</p>
+                                </div>
+                                <div class="sm:col-span-2 flex items-center justify-between gap-2"><h4 class="text-sm font-bold text-white">Daftar Rekening Bank</h4><button type="button" onclick="addPaymentBankRow()" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white"><i class="fa-solid fa-plus mr-1"></i>Tambah Bank</button></div>
+                                <div id="payment-bank-rows" class="sm:col-span-2 space-y-2"></div>
+                                <div class="sm:col-span-2"><label class="block text-xs text-slate-400 mb-1">Petunjuk pembayaran (opsional)</label><input id="payment-instructions" maxlength="250" placeholder="Cantumkan nama dan blok rumah" class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
                                 <div class="sm:col-span-2"><button type="submit" class="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-3 text-xs font-bold text-white"><i class="fa-solid fa-floppy-disk mr-1"></i>Simpan Pengaturan</button></div>
                             </form>
                         </div>
@@ -887,6 +891,17 @@
                                 <button type="button" onclick="renderArrearsReport()" class="rounded-lg bg-slate-700 hover:bg-slate-600 px-4 py-3 text-xs font-bold text-white"><i class="fa-solid fa-rotate mr-1"></i>Hitung Ulang</button>
                             </div>
                             <p class="text-[11px] text-slate-500">Tanggal mulai program disimpan bersama data aplikasi dan disinkronkan ke cloud. Pastikan tanggal ini benar sebelum menggunakan laporan.</p>
+                        </section>
+                        <section class="rounded-2xl border border-indigo-500/25 bg-indigo-950/10 p-5 space-y-3">
+                            <div><h3 class="font-bold text-indigo-300">Input Manual Tunggakan Anggota</h3><p class="text-xs text-slate-400 mt-1">Admin, Administrator, dan Developer dapat menambahkan nominal tunggakan khusus untuk satu anggota. Catatan tersimpan bersama data aplikasi dan ikut disinkronkan.</p></div>
+                            <form id="manual-arrears-form" onsubmit="saveManualArrears(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div class="sm:col-span-2"><label class="block text-xs text-slate-300 mb-1">Pilih anggota</label><select id="manual-arrears-member" required class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white"><option value="">Pilih anggota</option></select></div>
+                                <div><label class="block text-xs text-slate-300 mb-1">Nominal tunggakan (Rp)</label><input id="manual-arrears-amount" type="number" min="1" max="100000000" step="1" required class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
+                                <div><label class="block text-xs text-slate-300 mb-1">Tanggal tunggakan</label><input id="manual-arrears-date" type="date" required class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
+                                <div class="sm:col-span-2"><label class="block text-xs text-slate-300 mb-1">Keterangan</label><input id="manual-arrears-note" maxlength="250" required placeholder="Contoh: tunggakan bulan November" class="w-full rounded-lg bg-slate-950 border border-slate-700 p-3 text-sm text-white"></div>
+                                <div class="sm:col-span-2"><button type="submit" class="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-3 text-xs font-bold text-white"><i class="fa-solid fa-plus mr-1"></i>Simpan Tunggakan Manual</button></div>
+                            </form>
+                            <div id="manual-arrears-list" class="space-y-2 text-xs"></div>
                         </section>
                         <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div class="rounded-xl border border-slate-800 bg-slate-900 p-4"><p class="text-xs text-slate-400">Total Tunggakan</p><p id="arrears-total-amount" class="text-2xl font-extrabold text-rose-300 mt-1">Rp 0</p></div>
@@ -5117,11 +5132,15 @@
                 if (!txDate || txDate < programStart || txDate > today) return sum;
                 return sum + Math.max(0, Number(tx.amount || 0));
             }, 0);
-            const outstanding = Math.max(0, dueAmount - paidAmount);
+            const manualRows = (Array.isArray(db.manualArrears) ? db.manualArrears : []).filter(x =>
+                [user.id, user.memberId, user.member_id].filter(v => v != null).map(String).includes(String(x.member_id))
+            );
+            const manualAmount = manualRows.reduce((sum, x) => sum + Math.max(0, Number(x.amount || 0)), 0);
+            const outstanding = Math.max(0, dueAmount - paidAmount) + manualAmount;
             const unpaidDays = daily > 0 ? Math.ceil(outstanding / daily) : 0;
             const coveredDays = daily > 0 ? Math.min(dueDays, Math.floor(paidAmount / daily)) : 0;
             const arrearsStart = outstanding > 0 ? new Date(dateOnlyUtc(programStart) + coveredDays * 86400000).toISOString().slice(0,10) : '-';
-            return { user, daily, dueDays, dueAmount, paidAmount, outstanding, unpaidDays, startDate: arrearsStart };
+            return { user, daily, dueDays, dueAmount, paidAmount, manualAmount, outstanding, unpaidDays, startDate: arrearsStart };
         }
         async function loadArrearsProgramSettings(options = {}) {
             if (!isAdminOrDeveloper()) return false;
@@ -5142,6 +5161,46 @@
             }
         }
 
+        function renderManualArrearsControls() {
+            const select = document.getElementById('manual-arrears-member');
+            if (select) {
+                const previous = select.value;
+                select.innerHTML = '<option value="">Pilih anggota</option>' + getArrearsEligibleMembers().map(u => `<option value="${escapeHtml(u.memberId || u.member_id || u.id)}">${escapeHtml(u.name || 'Anggota')} · ${escapeHtml(u.memberId || u.member_id || u.id)}</option>`).join('');
+                if (previous) select.value = previous;
+            }
+            const list = document.getElementById('manual-arrears-list');
+            if (list) {
+                const entries = Array.isArray(db.manualArrears) ? db.manualArrears : [];
+                list.innerHTML = entries.length ? entries.slice().sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||''))).map(x => {
+                    const member = getArrearsEligibleMembers().find(u => String(u.memberId || u.member_id || u.id) === String(x.member_id));
+                    return `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 p-2"><span>${escapeHtml(member?.name || x.member_name || 'Anggota')} · ${formatArrearsMoney(x.amount)} · ${escapeHtml(x.date || '')} · ${escapeHtml(x.note || '')}</span><button type="button" onclick="deleteManualArrears('${paymentEscape(x.id)}')" class="text-rose-300 underline">Hapus</button></div>`;
+                }).join('') : '<p class="text-slate-500">Belum ada tunggakan manual.</p>';
+            }
+        }
+        function saveManualArrears(event) {
+            event.preventDefault();
+            if (!isAdminOrDeveloper()) return showModal('Input tunggakan manual hanya untuk Admin, Administrator, dan Developer.', 'Akses Ditolak');
+            const memberId = document.getElementById('manual-arrears-member').value;
+            const user = getArrearsEligibleMembers().find(u => String(u.memberId || u.member_id || u.id) === String(memberId));
+            const amount = Number(document.getElementById('manual-arrears-amount').value);
+            const date = document.getElementById('manual-arrears-date').value;
+            const note = document.getElementById('manual-arrears-note').value.trim();
+            if (!user || !Number.isSafeInteger(amount) || amount < 1 || amount > 100000000 || !date || date > getTodayDateString() || !note) return showModal('Periksa anggota, nominal, tanggal (tidak boleh masa depan), dan keterangan.', 'Data Tidak Valid');
+            if (!Array.isArray(db.manualArrears)) db.manualArrears = [];
+            db.manualArrears.push({ id:crypto.randomUUID(), member_id:String(memberId), member_name:user.name || '', amount, date, note, created_at:new Date().toISOString(), created_by:supabaseAuthSession?.user?.id || null, created_by_role:getCurrentRole() });
+            if (!saveDB()) return;
+            document.getElementById('manual-arrears-form').reset();
+            renderArrearsReport();
+            showModal('Tunggakan manual berhasil disimpan dan dijadwalkan untuk sinkronisasi cloud.', 'Tersimpan');
+        }
+        function deleteManualArrears(id) {
+            if (!isAdminOrDeveloper()) return showModal('Akses ditolak.', 'Akses Ditolak');
+            if (!confirm('Hapus catatan tunggakan manual ini?')) return;
+            db.manualArrears = (Array.isArray(db.manualArrears) ? db.manualArrears : []).filter(x => String(x.id) !== String(id));
+            if (!saveDB()) return;
+            renderArrearsReport();
+        }
+
         function renderArrearsReport() {
             if (!isAdminOrDeveloper()) return;
             const input = document.getElementById('arrears-program-start');
@@ -5149,6 +5208,7 @@
             if (input && input.value !== start) input.value = start;
             const tbody = document.getElementById('arrears-table-body');
             if (!tbody) return;
+            renderManualArrearsControls();
             if (!start) {
                 tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-amber-300">Tanggal mulai program belum ditetapkan. Pilih tanggal di atas lalu klik Simpan Tanggal.</td></tr>';
                 document.getElementById('arrears-period-label').textContent = 'Tanggal program belum ditetapkan.';
@@ -5218,7 +5278,7 @@
             }
             if (tabId === 'tab-manage-users') loadRoleManagementMembers();
             if (tabId === 'tab-access-control') loadAccessControlPanel();
-            if (tabId === 'tab-arrears') { if (!isAdminOrDeveloper()) { showModal('Laporan tunggakan hanya tersedia untuk Administrator, Admin, dan Developer.','Akses Ditolak'); return; } loadArrearsProgramSettings(); }
+            if (tabId === 'tab-arrears') { if (!isAdminOrDeveloper()) { showModal('Laporan tunggakan hanya tersedia untuk Administrator, Admin, dan Developer.','Akses Ditolak'); return; } const manualDate=document.getElementById('manual-arrears-date'); if(manualDate&&!manualDate.value) manualDate.value=getTodayDateString(); loadArrearsProgramSettings(); }
             document.querySelectorAll('.admin-tab-content').forEach(el => el.classList.add('hidden'));
             document.querySelectorAll('.admin-tab-btn').forEach(btn => {
                 btn.classList.remove('text-indigo-400', 'border-b-2', 'border-indigo-500');
@@ -6386,7 +6446,7 @@
         const PAYMENT_SETTINGS_TABLE = 'jimpitan_payment_settings';
         const PAYMENT_SUBMISSIONS_TABLE = 'jimpitan_payment_submissions';
         const PAYMENT_PROOF_BUCKET = 'jimpitan-payment-proofs';
-        let paymentSettingsCache = { id: 'main', qris_image_url: '', bank_name: '', bank_account: '', bank_owner: '', instructions: '' };
+        let paymentSettingsCache = { id: 'main', qris_image_url: '', bank_accounts: [], bank_name: '', bank_account: '', bank_owner: '', instructions: '' };
 
         function paymentEscape(value) {
             return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -6410,19 +6470,26 @@
                 try { settingsRows = admin ? await restRequest(PAYMENT_SETTINGS_TABLE, 'id=eq.main&select=*') : await publicRestRequest(PAYMENT_SETTINGS_TABLE, 'id=eq.main&select=id,qris_image_url,bank_name,bank_account,bank_owner,instructions'); }
                 catch (settingsErr) { console.warn('Pengaturan pembayaran belum tersedia:', settingsErr); }
                 if (Array.isArray(settingsRows) && settingsRows.length) paymentSettingsCache = { ...paymentSettingsCache, ...settingsRows[0] };
+                let qrisDisplayUrl = '';
+                if (String(paymentSettingsCache.qris_image_url || '').startsWith('data:image/') || String(paymentSettingsCache.qris_image_url || '').startsWith('https://')) qrisDisplayUrl = paymentSettingsCache.qris_image_url;
                 const qris = document.getElementById('payment-qris-display');
-                if (qris) qris.innerHTML = paymentSettingsCache.qris_image_url
-                    ? `<img src="${paymentEscape(paymentSettingsCache.qris_image_url)}" alt="QRIS pembayaran resmi" class="max-h-56 max-w-full rounded-lg object-contain bg-white p-2" referrerpolicy="no-referrer"><p class="text-[10px] text-slate-400">Pastikan nama merchant sesuai sebelum membayar.</p>`
-                    : '<p class="text-xs text-slate-500">Admin belum mengatur URL gambar QRIS.</p>';
+                if (qris) qris.innerHTML = qrisDisplayUrl
+                    ? `<img src="${paymentEscape(qrisDisplayUrl)}" alt="QRIS pembayaran resmi" class="max-h-56 max-w-full rounded-lg object-contain bg-white p-2"><p class="text-[10px] text-slate-400">Pastikan nama merchant sesuai sebelum membayar.</p>`
+                    : '<p class="text-xs text-slate-500">QRIS belum diunggah admin.</p>';
+                let banks = Array.isArray(paymentSettingsCache.bank_accounts) ? paymentSettingsCache.bank_accounts : [];
+                if (!banks.length && (paymentSettingsCache.bank_name || paymentSettingsCache.bank_account)) banks = [{ bank_name:paymentSettingsCache.bank_name, bank_account:paymentSettingsCache.bank_account, bank_owner:paymentSettingsCache.bank_owner }];
                 const bank = document.getElementById('payment-bank-display');
-                if (bank) bank.innerHTML = paymentSettingsCache.bank_name || paymentSettingsCache.bank_account
-                    ? `<p><span class="text-slate-500">Bank</span><br><strong>${paymentEscape(paymentSettingsCache.bank_name)}</strong></p><p><span class="text-slate-500">Nomor rekening</span><br><strong class="text-lg tracking-wide">${paymentEscape(paymentSettingsCache.bank_account)}</strong> <button type="button" onclick="navigator.clipboard.writeText('${paymentEscape(paymentSettingsCache.bank_account)}').then(()=>showModal('Nomor rekening disalin.','Tersalin')).catch(()=>showModal('Gagal menyalin nomor rekening.','Pemberitahuan'))" class="ml-2 text-emerald-300 underline">Salin</button></p><p><span class="text-slate-500">Atas nama</span><br><strong>${paymentEscape(paymentSettingsCache.bank_owner)}</strong></p><p class="text-slate-400">${paymentEscape(paymentSettingsCache.instructions)}</p>`
-                    : 'Informasi rekening belum diatur admin.';
-                ['qris-url','bank-name','bank-account','bank-owner','instructions'].forEach(key => {
-                    const el = document.getElementById('payment-' + key);
-                    const field = ({'qris-url':'qris_image_url','bank-name':'bank_name','bank-account':'bank_account','bank-owner':'bank_owner','instructions':'instructions'})[key];
-                    if (el && document.activeElement !== el) el.value = paymentSettingsCache[field] || '';
-                });
+                if (bank) bank.innerHTML = banks.length ? banks.map((b,i) => `<div class="rounded-lg border border-slate-800 p-3 space-y-1"><strong>${paymentEscape(b.bank_name || 'Bank')}</strong><p class="text-lg tracking-wide">${paymentEscape(b.bank_account || '')}</p><p>Atas nama: ${paymentEscape(b.bank_owner || '')}</p><button type="button" onclick="navigator.clipboard.writeText('${paymentEscape(b.bank_account || '')}').then(()=>showModal('Nomor rekening disalin.','Tersalin')).catch(()=>showModal('Gagal menyalin nomor rekening.','Pemberitahuan'))" class="text-emerald-300 underline">Salin rekening</button></div>`).join('') + `<p class="text-slate-400">${paymentEscape(paymentSettingsCache.instructions)}</p>` : 'Informasi rekening belum diatur admin.';
+                const preview = document.getElementById('payment-qris-preview');
+                if (preview && qrisDisplayUrl) { preview.src = qrisDisplayUrl; preview.classList.remove('hidden'); }
+                const rowsWrap = document.getElementById('payment-bank-rows');
+                if (rowsWrap && !rowsWrap.children.length) {
+                    const initialBanks = banks.length ? banks : [{bank_name:'',bank_account:'',bank_owner:''}];
+                    rowsWrap.innerHTML = '';
+                    initialBanks.forEach(b => addPaymentBankRow(b));
+                }
+                const instructions = document.getElementById('payment-instructions');
+                if (instructions && document.activeElement !== instructions) instructions.value = paymentSettingsCache.instructions || '';
                 const ownRows = await restRequest(PAYMENT_SUBMISSIONS_TABLE, 'select=id,amount,method,payment_date,status,note,submitted_at,review_note&order=submitted_at.desc&limit=50');
                 const ownHistory = document.getElementById('payment-own-history');
                 if (ownHistory) ownHistory.innerHTML = Array.isArray(ownRows) && ownRows.length ? ownRows.map(row => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 p-3"><div><strong>Rp ${Number(row.amount).toLocaleString('id-ID')}</strong><p class="text-slate-500">${paymentEscape(row.method)} · ${paymentEscape(row.payment_date || '')}</p>${row.review_note ? `<p class="text-slate-400">Catatan admin: ${paymentEscape(row.review_note)}</p>` : ''}</div>${paymentStatusBadge(row.status)}</div>`).join('') : '<p class="text-slate-500">Belum ada pembayaran yang dikirim.</p>';
@@ -6433,25 +6500,49 @@
                 if (own) own.textContent = 'Gagal memuat data pembayaran. Pastikan migrasi SQL pembayaran sudah dijalankan di Supabase.';
             }
         }
+        function addPaymentBankRow(data = {}) {
+            const wrap = document.getElementById('payment-bank-rows');
+            if (!wrap) return;
+            const row = document.createElement('div');
+            row.className = 'grid grid-cols-1 sm:grid-cols-4 gap-2 rounded-lg border border-slate-800 bg-slate-950/60 p-3';
+            row.innerHTML = `<input data-bank-name maxlength="80" value="${paymentEscape(data.bank_name || '')}" placeholder="Nama bank" class="rounded-lg bg-slate-900 border border-slate-700 p-2 text-xs text-white"><input data-bank-account maxlength="40" value="${paymentEscape(data.bank_account || '')}" placeholder="Nomor rekening" class="rounded-lg bg-slate-900 border border-slate-700 p-2 text-xs text-white"><input data-bank-owner maxlength="100" value="${paymentEscape(data.bank_owner || '')}" placeholder="Atas nama" class="rounded-lg bg-slate-900 border border-slate-700 p-2 text-xs text-white"><button type="button" class="rounded-lg bg-rose-900/60 px-3 py-2 text-xs text-rose-200" onclick="this.parentElement.remove()">Hapus</button>`;
+            wrap.appendChild(row);
+        }
         async function savePaymentSettings(event) {
             event.preventDefault();
-            if (!isAdminOrDeveloper()) return showModal('Hanya admin yang dapat mengatur metode pembayaran.', 'Akses Ditolak');
-            const payload = {
-                id: 'main',
-                qris_image_url: document.getElementById('payment-qris-url').value.trim(),
-                bank_name: document.getElementById('payment-bank-name').value.trim(),
-                bank_account: document.getElementById('payment-bank-account').value.trim(),
-                bank_owner: document.getElementById('payment-bank-owner').value.trim(),
-                instructions: document.getElementById('payment-instructions').value.trim(),
-                updated_at: new Date().toISOString(), updated_by: supabaseAuthSession.user.id
-            };
-            if (payload.qris_image_url && !/^https:\/\//i.test(payload.qris_image_url)) return showModal('URL gambar QRIS harus menggunakan HTTPS.', 'URL Tidak Valid');
+            if (!isAdminOrDeveloper()) return showModal('Hanya Admin, Administrator, atau Developer yang dapat mengatur metode pembayaran.', 'Akses Ditolak');
+            if (!supabaseAuthSession || !supabaseConfig) return showModal('Sesi Supabase belum tersedia.', 'Login Diperlukan');
+            const file = document.getElementById('payment-qris-file')?.files?.[0];
+            const banks = [...document.querySelectorAll('#payment-bank-rows > div')].map(row => ({
+                bank_name: row.querySelector('[data-bank-name]')?.value.trim() || '',
+                bank_account: row.querySelector('[data-bank-account]')?.value.trim() || '',
+                bank_owner: row.querySelector('[data-bank-owner]')?.value.trim() || ''
+            })).filter(b => b.bank_name && b.bank_account && b.bank_owner);
+            if (!banks.length) return showModal('Tambahkan minimal satu rekening bank lengkap.', 'Data Rekening Belum Lengkap');
+            if (file && (!['image/jpeg','image/png'].includes(file.type) || file.size > 5 * 1024 * 1024)) return showModal('Foto QRIS harus JPG/PNG maksimal 5 MB.', 'File Tidak Valid');
+            let qrisPath = paymentSettingsCache.qris_image_url || '';
             try {
-                await restRequest(PAYMENT_SETTINGS_TABLE, 'on_conflict=id', { method: 'POST', body: payload, headers: { 'Prefer': 'resolution=merge-duplicates,return=representation' } });
+                if (file) {
+                    const bitmap = await createImageBitmap(file);
+                    try {
+                        const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
+                        const canvas = document.createElement('canvas');
+                        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                        const ctx = canvas.getContext('2d', { alpha:false });
+                        if (!ctx) throw new Error('Browser tidak mendukung pemrosesan foto QRIS.');
+                        ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+                        qrisPath = canvas.toDataURL('image/jpeg', 0.78);
+                        if (qrisPath.length > 1400000) throw new Error('Foto QRIS terlalu besar setelah diproses. Pilih foto dengan resolusi lebih kecil.');
+                    } finally { bitmap.close?.(); }
+                }
+                const payload = { id:'main', qris_image_url:qrisPath, bank_accounts:banks, bank_name:banks[0].bank_name, bank_account:banks[0].bank_account, bank_owner:banks[0].bank_owner, instructions:document.getElementById('payment-instructions').value.trim(), updated_at:new Date().toISOString(), updated_by:supabaseAuthSession.user.id };
+                await restRequest(PAYMENT_SETTINGS_TABLE, 'on_conflict=id', { method:'POST', body:payload, headers:{ 'Prefer':'resolution=merge-duplicates,return=representation' } });
                 paymentSettingsCache = payload;
-                showModal('Pengaturan QRIS dan rekening berhasil disimpan dan dapat dilihat warga.', 'Pengaturan Tersimpan');
+                document.getElementById('payment-qris-file').value = '';
+                showModal('Foto QRIS dan daftar rekening bank berhasil disimpan.', 'Pengaturan Tersimpan');
                 await loadPaymentCenter();
-            } catch (err) { showModal('Pengaturan belum tersimpan. Jalankan SQL pembayaran dan periksa izin RLS. ' + err.message, 'Gagal Menyimpan'); }
+            } catch (err) { showModal('Pengaturan belum tersimpan. Pastikan kolom bank_accounts tersedia di tabel pengaturan pembayaran. ' + err.message, 'Gagal Menyimpan'); }
         }
         // Kompres foto bukti di browser sebelum dikirim ke Supabase Storage.
         // Foto diubah menjadi JPEG maksimal 1600 px dan ditargetkan <= 1,5 MB.
