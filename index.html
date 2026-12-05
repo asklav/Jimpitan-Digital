@@ -475,7 +475,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Nominal Jimpitan Wajib / Hari (Rp)</label>
-                        <input type="number" id="reg-daily-nominal" required value="2000" class="w-full px-4 py-3 rounded-xl bg-slate-950/50 border border-slate-800 focus:ring-2 focus:ring-emerald-500 text-sm text-slate-200 outline-none" placeholder="Cth: 2000">
+                        <input type="number" id="reg-daily-nominal" type="number" min="1" max="1000000" step="1" required value="2000" class="w-full px-4 py-3 rounded-xl bg-slate-950/50 border border-slate-800 focus:ring-2 focus:ring-emerald-500 text-sm text-slate-200 outline-none" placeholder="Cth: 2000">
                     </div>
                     <button type="submit" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl shadow-lg transition cursor-pointer text-xs">
                         Kirim Pendaftaran untuk Disetujui
@@ -1400,6 +1400,11 @@
         function isDeveloper() { return !!currentUser && getCurrentRole() === 'developer'; }
         function isAdministrator() { return !!currentUser && getCurrentRole() === 'administrator'; }
         function isAdminRole() { return !!currentUser && getCurrentRole() === 'admin'; }
+        // Satu sumber aturan kewajiban iuran untuk dashboard, tunggakan, dan laporan.
+        // Hanya Developer yang dikecualikan; Administrator, Admin, Petugas, dan Warga wajib iuran.
+        function isIuranWajibRole(role) {
+            return ['administrator', 'admin', 'petugas', 'warga'].includes(String(role || '').trim().toLowerCase());
+        }
         // Pemeriksaan umum ini hanya untuk Developer dan Administrator. Admin wajib
         // melewati canUsePermission() untuk setiap fitur operasional.
         function isAdminOrDeveloper() { return !!currentUser && ['administrator', 'developer'].includes(getCurrentRole()); }
@@ -3412,11 +3417,13 @@
             document.getElementById('register-mode-label').textContent = role === 'admin' ? 'Jalur khusus Admin' : role === 'petugas' ? 'Jalur Petugas' : 'Jalur Warga';
             const nominalInput = document.getElementById('reg-daily-nominal');
             const nominalWrap = nominalInput?.closest('div');
-            if (nominalWrap) nominalWrap.classList.toggle('hidden', role === 'admin');
+            if (nominalWrap) nominalWrap.classList.remove('hidden');
             if (nominalInput) {
-                nominalInput.required = role !== 'admin';
-                if (role === 'admin') nominalInput.value = '0';
-                else if (!nominalInput.value || Number(nominalInput.value) <= 0) nominalInput.value = '2000';
+                nominalInput.min = '1';
+                nominalInput.max = '1000000';
+                nominalInput.step = '1';
+                nominalInput.required = true;
+                if (!nominalInput.value || !Number.isInteger(Number(nominalInput.value)) || Number(nominalInput.value) < 1) nominalInput.value = '2000';
             }
         }
         function backToRegistrationTypes() {
@@ -3436,9 +3443,9 @@
             const password = document.getElementById('reg-pass').value;
             const address = document.getElementById('reg-address').value.trim();
             const requestedRole = ['admin', 'petugas'].includes(String(document.getElementById('reg-role').value || '').toLowerCase()) ? String(document.getElementById('reg-role').value).toLowerCase() : 'warga';
-            const dailyNominal = requestedRole === 'admin' ? 0 : Number(document.getElementById('reg-daily-nominal').value);
-            if (!name || !address || !email || password.length < 8 || !Number.isFinite(dailyNominal) || dailyNominal < 0 || dailyNominal > 1000000) {
-                showModal('Periksa nama, email, alamat, password minimal 8 karakter, dan nominal harian (Rp 0–1.000.000).', 'Data Pendaftaran Belum Valid'); return;
+            const dailyNominal = Number(document.getElementById('reg-daily-nominal').value);
+            if (!name || !address || !email || password.length < 8 || !Number.isInteger(dailyNominal) || dailyNominal < 1 || dailyNominal > 1000000) {
+                showModal('Periksa nama, email, alamat, password minimal 8 karakter, dan nominal harian (Rp 1–1.000.000). Semua role selain Developer wajib memiliki nominal iuran positif.', 'Data Pendaftaran Belum Valid'); return;
             }
             if (!navigator.onLine) { showModal('Pendaftaran memerlukan koneksi internet agar langsung tersimpan ke Supabase.', 'Tidak Ada Internet'); return; }
             const submit = form.querySelector('button[type="submit"]');
@@ -4048,10 +4055,10 @@
 
             const saldoAkhir = totalMasuk - totalKeluar;
 
-            // Semua role adalah anggota wajib setoran; role hanya menentukan hak akses.
-            // Gunakan ID kanonis untuk mencegah anggota yang sama dihitung dua kali.
+            // Semua role selain Developer adalah anggota wajib setoran.
+            // Gunakan satu helper role dan ID kanonis agar semua ringkasan konsisten.
             const wargaLokal = new Set((db.users || [])
-                .filter(u => ['admin', 'petugas', 'warga'].includes(String(u.role || 'warga').toLowerCase())
+                .filter(u => isIuranWajibRole(u.role)
                     && u.isActive !== false && u.accountActive !== false)
                 .map(u => String(u.memberId || u.member_id || u.authUid || u.id || '').trim())
                 .filter(Boolean)).size;
@@ -4078,7 +4085,7 @@
                     setTextIfChanged(document.getElementById('stat-total-warga'), '—');
                 } else {
                     const latestWargaCount = new Set((db.users || [])
-                        .filter(u => ['admin', 'petugas', 'warga'].includes(String(u.role || 'warga').toLowerCase())
+                        .filter(u => isIuranWajibRole(u.role)
                             && u.isActive !== false && u.accountActive !== false)
                         .map(u => String(u.memberId || u.member_id || u.authUid || u.id || '').trim())
                         .filter(Boolean)).size;
@@ -5290,7 +5297,9 @@
             return Number.isFinite(a) && Number.isFinite(b) && b >= a ? Math.floor((b-a)/86400000)+1 : 0;
         }
         function getArrearsEligibleMembers() {
-            return (Array.isArray(db.users) ? db.users : []).filter(u => u && u.isActive !== false && !['admin','administrator','developer','petugas'].includes(String(u.role || 'warga').toLowerCase()));
+            return (Array.isArray(db.users) ? db.users : []).filter(u =>
+                u && u.isActive !== false && u.accountActive !== false && isIuranWajibRole(u.role)
+            );
         }
         function calculateMemberArrears(user, programStart, today) {
             const daily = Math.max(0, Number(user.dailyNominal || user.daily_nominal || 0));
