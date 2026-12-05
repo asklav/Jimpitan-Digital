@@ -994,13 +994,22 @@
                                         <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="reports.export" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Mengekspor laporan</span></label>
                                         <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="activity.view" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Melihat log aktivitas</span></label>
                                         <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="registrations.approve" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Menyetujui pendaftaran</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="backup.view" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Melihat dan mengunduh backup</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="backup.manage" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Membuat atau memulihkan backup</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="members.delete" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Menghapus anggota</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="members.reset_setoran" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Mereset status setoran anggota</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="cash.view" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Melihat transaksi kas</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="cash.manage" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Mengelola transaksi kas</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="arrears.manage" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Mengelola data tunggakan</span></label>
+                                        <label class="flex items-start gap-2 text-xs text-slate-200"><input type="checkbox" data-access-permission="payments.verify" onchange="updateAccessPermissionCount()" class="mt-0.5 accent-indigo-500"><span>Memverifikasi pengajuan pembayaran</span></label>
                                     </div>
                                     <div class="flex flex-wrap gap-2 pt-1">
                                         <button type="button" onclick="grantSelectedAdminPermission()" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white">Berikan izin terpilih</button>
                                         <button type="button" onclick="revokeSelectedAdminPermission()" class="rounded-xl bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/30 px-4 py-2.5 text-xs font-bold text-rose-300">Cabut izin terpilih</button>
+                                        <button type="button" onclick="resetAllAdminPermissions()" class="rounded-xl bg-rose-700 hover:bg-rose-600 px-4 py-2.5 text-xs font-bold text-white">Hapus semua izin Admin</button>
                                         <button type="button" onclick="loadAccessControlPanel()" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2.5 text-xs font-semibold text-slate-200">Muat ulang</button>
                                     </div>
-                                    <p class="text-[11px] text-slate-500">Administrator dapat memberikan atau mencabut seluruh izin operasional Admin. Developer dapat mengelola seluruh izin dan peran. Pengaturan Tampilan/Logo, Database, dan Mode Maintenance tetap khusus Developer. Backup/Restore dapat digunakan Administrator.</p>
+                                    <p class="text-[11px] text-slate-500">Semua izin Admin akan dikosongkan terlebih dahulu. Admin tidak memiliki izin bawaan; Administrator atau Developer harus memberikan izin satu per satu. Tombol Hapus semua izin Admin mencabut seluruh izin aktif untuk semua akun berperan Admin tanpa menghapus riwayat.</p>
                                 </div>
                                 <div id="developer-role-tools" class="hidden rounded-2xl border border-slate-800 bg-slate-950/50 p-4 space-y-3">
                                     <h4 class="font-bold text-sm text-white">Tetapkan peran Administrator</h4>
@@ -1389,12 +1398,63 @@
         // tidak menyebabkan dashboard Administrator kehilangan panel persetujuan.
         function getCurrentRole() { return String(currentUser?.role || '').trim().toLowerCase(); }
         function isDeveloper() { return !!currentUser && getCurrentRole() === 'developer'; }
-        function isAdminOrDeveloper() { return !!currentUser && ['admin', 'administrator', 'developer'].includes(String(currentUser.role || '').toLowerCase()); }
-
         function isAdministrator() { return !!currentUser && getCurrentRole() === 'administrator'; }
-        function canApproveRegistration() { return isDeveloper() || isAdministrator(); }
+        function isAdminRole() { return !!currentUser && getCurrentRole() === 'admin'; }
+        // Pemeriksaan umum ini hanya untuk Developer dan Administrator. Admin wajib
+        // melewati canUsePermission() untuk setiap fitur operasional.
+        function isAdminOrDeveloper() { return !!currentUser && ['administrator', 'developer'].includes(getCurrentRole()); }
+        const adminPermissionCache = new Set();
+        let adminPermissionCacheLoaded = false;
+        function canUsePermission(permissionKey) {
+            if (isDeveloper() || isAdministrator()) return true;
+            return isAdminRole() && adminPermissionCacheLoaded && adminPermissionCache.has(String(permissionKey || ''));
+        }
+        function requirePermission(permissionKey, message) {
+            if (canUsePermission(permissionKey)) return true;
+            showModal(message || ('Akses ditolak. Izin ' + permissionKey + ' belum diberikan kepada akun Admin ini.'), 'Akses Ditolak');
+            return false;
+        }
+        async function refreshAdminPermissionCache() {
+            adminPermissionCache.clear();
+            adminPermissionCacheLoaded = false;
+            if (!isAdminRole()) { adminPermissionCacheLoaded = true; return true; }
+            const uid = String(supabaseAuthSession?.user?.id || currentUser?.authUid || currentUser?.id || '');
+            if (!uid || !supabaseAuthSession) return false;
+            try {
+                const rows = await restRequest('rpc/jimpitan_list_admin_permission_records', '', { method: 'POST', body: {} });
+                const mine = (Array.isArray(rows) ? rows : []).filter(row => String(row.target_user_id || row.user_id || '') === uid);
+                const latest = new Map();
+                mine.sort((a,b) => (Date.parse(a.granted_at || 0) || 0) - (Date.parse(b.granted_at || 0) || 0) || Number(a.id || 0) - Number(b.id || 0));
+                mine.forEach(row => { if (row.permission_key) latest.set(String(row.permission_key), row.is_enabled === true); });
+                latest.forEach((enabled, key) => { if (enabled) adminPermissionCache.add(key); });
+                adminPermissionCacheLoaded = true;
+                return true;
+            } catch (err) {
+                console.error('Izin Admin gagal dimuat; semua izin ditolak sementara:', err);
+                adminPermissionCache.clear();
+                adminPermissionCacheLoaded = false;
+                return false;
+            }
+        }
+        function canManageGeneralSettings() { return isDeveloper() || isAdministrator(); }
+        function canManageDeveloperSettings() { return isDeveloper(); }
+        function canAccessAdminSettingsTab(tabId) {
+            const developerOnlyTabs = ['tab-ui-settings', 'tab-database-settings', 'tab-maintenance-settings'];
+            if (developerOnlyTabs.includes(tabId)) return canManageDeveloperSettings();
+            if (isDeveloper() || isAdministrator()) return ['tab-payment-settings','tab-backup-settings','tab-activity-log','tab-access-control','tab-arrears','tab-manage-users','tab-petugas-schedule'].includes(tabId);
+            if (!isAdminRole()) return false;
+            const tabPermissions = {
+                'tab-manage-users': ['members.view','members.manage'],
+                'tab-payment-settings': ['payments.view','payments.manage'],
+                'tab-backup-settings': ['backup.view','backup.manage'],
+                'tab-activity-log': ['activity.view'],
+                'tab-arrears': ['reports.view'],
+                'tab-petugas-schedule': ['schedules.view','schedules.manage']
+            };
+            return (tabPermissions[tabId] || []).some(key => canUsePermission(key));
+        }
+        function canApproveRegistration() { return canUsePermission('registrations.approve'); }
         function canOpenAccessControl() { return !!currentUser && ['developer', 'administrator', 'admin'].includes(getCurrentRole()); }
-        // Administrator dan Developer menjalankan seluruh fungsi operasional Admin; hak teknis tetap dipisahkan.
         function isPetugasOrDeveloper() { return !!currentUser && ['petugas', 'developer', 'administrator'].includes(getCurrentRole()); }
         function requireDeveloper(message = 'Pengaturan teknis hanya dapat diakses akun Developer.') {
             if (isDeveloper()) return true;
@@ -3082,7 +3142,7 @@
             if (splash) { splash.style.display = 'none'; splash.classList.add('hidden'); }
             if (app) { app.classList.remove('hidden'); app.style.display = 'flex'; }
             try {
-                initAppFlow();
+                initAppFlow().catch(err => { console.error('Inisialisasi aplikasi gagal:', err); logout(); });
             } catch (err) {
                 console.error('Inisialisasi aplikasi gagal:', err);
                 // Login tetap ditampilkan sebagai jalur pemulihan dasar.
@@ -3118,9 +3178,10 @@
             setTimeout(revealAppSafely, 2500);
         });
 
-        function initAppFlow() {
+        async function initAppFlow() {
             // Profil tersimpan bukan bukti autentikasi. Wajib ada sesi Supabase untuk membuka dashboard.
             if (currentUser && supabaseAuthSession && supabaseAuthSession.access_token) {
+                await refreshAdminPermissionCache();
                 showDashboard();
                 startCloudPolling();
             } else {
@@ -3175,6 +3236,7 @@
                 }
                 loginRoleSelection = profile.role;
                 setCurrentStaff(sessionData.user, profile);
+                await refreshAdminPermissionCache();
                 // Developer yang berhasil login langsung masuk ke dashboard normal.
                 // Status maintenance tetap aktif untuk pengguna lain sampai Developer
                 // menonaktifkannya dari Pengaturan Maintenance di dalam aplikasi.
@@ -3182,7 +3244,7 @@
                     maintenanceDeveloperLoginMode = false;
                     renderMaintenanceMode(maintenanceModeActive, safeParseLocalStorage('jimpitan_ui_settings', {}).maintenanceMessage || 'Terima kasih atas pengertian Anda.');
                 }
-                if (['admin', 'developer'].includes(profile.role)) {
+                if (['administrator', 'developer'].includes(String(profile.role || '').toLowerCase()) || (String(profile.role || '').toLowerCase() === 'admin' && adminPermissionCache.size > 0)) {
                     // Jangan menimpa database server dengan data lokal kosong dari HP baru.
                     const cloudRow = await fetchCloudState();
                     if (cloudRow && cloudRow.payload) {
@@ -3736,7 +3798,7 @@
         async function loadRegistrationRequests() {
             const panel = document.getElementById('registration-approval-panel');
             const list = document.getElementById('registration-approval-list');
-            if (!panel || !list || !currentUser || !['administrator', 'developer'].includes(getCurrentRole())) {
+            if (!panel || !list || !currentUser || !(isDeveloper() || isAdministrator() || canUsePermission('registrations.approve'))) {
                 if (panel) { panel.classList.add('hidden'); panel.style.display = 'none'; panel.setAttribute('aria-hidden', 'true'); }
                 return;
             }
@@ -3856,6 +3918,7 @@
         }
 
         function logout() {
+            adminPermissionCache.clear(); adminPermissionCacheLoaded = false;
             currentUser = null;
             supabaseAuthSession = null;
             localStorage.removeItem('jimpitan_current_user');
@@ -3885,7 +3948,7 @@
             badgeRole.innerText = currentUser.role.toUpperCase();
             userGreeting.innerText = `Halo, ${currentUser.name}`;
             document.querySelectorAll('.developer-only').forEach(el => el.classList.toggle('hidden', !isDeveloper()));
-            document.querySelectorAll('.admin-or-developer-only').forEach(el => el.classList.toggle('hidden', !isAdminOrDeveloper()));
+            document.querySelectorAll('.admin-or-developer-only').forEach(el => el.classList.toggle('hidden', !(isAdminOrDeveloper() || (isAdminRole() && adminPermissionCacheLoaded && adminPermissionCache.size > 0))));
             document.querySelectorAll('.access-control-only').forEach(el => el.classList.toggle('hidden', !canOpenAccessControl()));
             const cloudBadge = document.getElementById('cloudStatusBadge');
             if (cloudBadge) {
@@ -3894,7 +3957,7 @@
                 cloudBadge.setAttribute('aria-label', isDeveloper() ? 'Status koneksi cloud dan pengaturan database' : 'Status koneksi cloud');
             }
 
-            const isAdmin = isAdminOrDeveloper();
+            const isAdmin = isAdminOrDeveloper() || (isAdminRole() && adminPermissionCacheLoaded && adminPermissionCache.size > 0);
             const isPetugas = isPetugasOrDeveloper();
             const isAdminOrPetugas = isAdmin || isPetugas;
             const myScheduleCard = document.getElementById('petugas-my-schedule-card');
@@ -3912,7 +3975,7 @@
             // Administrator/Developer saja (Admin biasa dikecualikan). Jangan biarkan class hidden atau style inline
             // dari render sebelumnya membuat panel tetap tidak terlihat.
             const approvalRole = String(currentUser && currentUser.role || '').trim().toLowerCase();
-            const canViewRegistrationRequests = ['administrator', 'developer'].includes(approvalRole);
+            const canViewRegistrationRequests = ['administrator', 'developer'].includes(approvalRole) || canUsePermission('registrations.approve');
             if (approvalPanel) {
                 if (canViewRegistrationRequests) {
                     approvalPanel.classList.remove('hidden');
@@ -3958,6 +4021,10 @@
             document.querySelectorAll('.admin-only').forEach(el => {
                 if (isAdmin) el.classList.remove('hidden');
                 else el.classList.add('hidden');
+            });
+            ['tab-manage-users','tab-payment-settings','tab-backup-settings','tab-activity-log','tab-arrears','tab-petugas-schedule','tab-access-control'].forEach(tab => {
+                const btn = document.getElementById('btn-' + tab);
+                if (btn) btn.classList.toggle('hidden', !canAccessAdminSettingsTab(tab));
             });
 
             renderDashboardData();
@@ -4048,7 +4115,7 @@
                     actionTd = `
                         <td class="p-3.5 text-center space-x-2">
                             <button onclick="editTransaction(decodeURIComponent('${encodeURIComponent(String(item.id))}'))" class="text-indigo-400 hover:text-indigo-300 p-1 cursor-pointer" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
-                            ${isAdminOrDeveloper() ? `<button onclick="deleteTransaction(decodeURIComponent('${encodeURIComponent(String(item.id))}'))" class="text-rose-400 hover:text-rose-300 p-1 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
+                            ${canUsePermission('transactions.cancel') ? `<button onclick="deleteTransaction(decodeURIComponent('${encodeURIComponent(String(item.id))}'))" class="text-rose-400 hover:text-rose-300 p-1 cursor-pointer" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                         </td>
                     `;
                 } else {
@@ -4091,7 +4158,7 @@
 
         // --- SCAN & INPUT JIMPITAN ---
         function bukaHalamanScan() {
-            if (!currentUser || !['admin', 'administrator', 'petugas', 'developer'].includes(String(currentUser.role || '').toLowerCase())) {
+            if (!currentUser || !['administrator', 'developer', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase()) && !(isAdminRole() && canUsePermission('schedules.view'))) {
                 showModal('Menu scan QR dan pencatatan jimpitan hanya dapat digunakan oleh Admin dan Petugas. Warga hanya dapat menampilkan QR miliknya.', 'Akses Ditolak');
                 return;
             }
@@ -4308,7 +4375,7 @@
 
         function onScanSuccess(decodedText) {
             stopCameraScanner();
-            if (!currentUser || !['admin', 'administrator', 'petugas', 'developer'].includes(String(currentUser.role || '').toLowerCase())) {
+            if (!currentUser || !['administrator', 'developer', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase()) && !(isAdminRole() && canUsePermission('schedules.view'))) {
                 showModal('Scan QR hanya tersedia untuk Admin dan Petugas.', 'Akses Ditolak');
                 return;
             }
@@ -4353,7 +4420,8 @@
 
         // --- MANAJEMEN TRANSAKSI (MODAL EDIT/ADD) ---
         function openModalTransaction(transId = null) {
-            if (!currentUser || !isAdminOrDeveloper()) { showModal('Fitur transaksi kas hanya dapat digunakan administrator.', 'Akses Ditolak'); return; }
+            const neededPermission = transId ? 'transactions.update' : 'transactions.create';
+            if (!currentUser || !requirePermission(neededPermission)) return;
             document.getElementById('modal-trans-id').value = transId || '';
             document.getElementById('modal-trans-title').innerText = transId ? 'Edit Transaksi Kas' : 'Tambah Transaksi Kas';
             
@@ -4403,8 +4471,8 @@
 
         async function saveTransactionModal(e) {
             e.preventDefault();
-            if (!currentUser || !isAdminOrDeveloper()) { showModal('Petugas hanya dapat mencatat setoran jimpitan. Pengelolaan transaksi kas hanya untuk administrator.', 'Akses Ditolak'); return; }
             const id = document.getElementById('modal-trans-id').value;
+            if (!currentUser || !requirePermission(id ? 'transactions.update' : 'transactions.create')) return;
             const type = document.getElementById('modal-trans-type').value;
             const dateVal = document.getElementById('modal-trans-date').value;
             const timeVal = document.getElementById('modal-trans-time').value;
@@ -4496,10 +4564,7 @@
         }
 
         async function deleteTransaction(id) {
-            if (!currentUser || !isAdminOrDeveloper()) {
-                showModal('Hanya Admin atau Developer yang dapat menghapus transaksi.', 'Akses Ditolak');
-                return;
-            }
+            if (!currentUser || !requirePermission('transactions.cancel')) { return; }
             const idx = db.jimpitan.findIndex(t =>
                 String(t.id) === String(id) ||
                 String(t.clientId || t.client_id || '') === String(id)
@@ -4776,7 +4841,7 @@
         }
 
         async function loadAdminPetugasSchedules() {
-            if (!currentUser || !isAdminOrDeveloper() || !supabaseAuthSession) return;
+            if (!currentUser || !supabaseAuthSession || !(canUsePermission('schedules.view') || canUsePermission('schedules.manage'))) return;
             const tbody = document.getElementById('admin-petugas-schedule-list');
             if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Memuat jadwal dari server…</td></tr>';
             try {
@@ -4791,7 +4856,7 @@
 
         async function savePetugasSchedule(event) {
             if (event) event.preventDefault();
-            if (!currentUser || !isAdminOrDeveloper()) { showModal('Hanya administrator yang dapat membuat jadwal.', 'Akses Ditolak'); return; }
+            if (!currentUser || !requirePermission('schedules.manage')) { return; }
             const select = document.getElementById('schedule-officer');
             const assignedId = select?.value || '';
             const selected = select?.selectedOptions?.[0];
@@ -4840,7 +4905,7 @@
         }
 
         async function setPetugasScheduleStatus(id, status) {
-            if (!currentUser || !isAdminOrDeveloper() || !id) return;
+            if (!currentUser || !requirePermission('schedules.manage') || !id) return;
             try {
                 await restRequest('jimpitan_petugas_schedule', 'id=eq.' + encodeURIComponent(id), {method:'PATCH', headers:{'Prefer':'return=minimal'}, body:{status}});
                 await loadAdminPetugasSchedules();
@@ -4848,7 +4913,7 @@
         }
 
         async function deletePetugasSchedule(id) {
-            if (!currentUser || !isAdminOrDeveloper() || !id || !confirm('Hapus jadwal ini?')) return;
+            if (!currentUser || !requirePermission('schedules.manage') || !id || !confirm('Hapus jadwal ini?')) return;
             try {
                 await restRequest('jimpitan_petugas_schedule', 'id=eq.' + encodeURIComponent(id), {method:'DELETE', headers:{'Prefer':'return=minimal'}});
                 await loadAdminPetugasSchedules();
@@ -4962,25 +5027,29 @@
             }
         }
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && currentUser && ['developer', 'administrator', 'admin', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase())) loadMyPetugasSchedulesSafely();
+            if (document.visibilityState === 'visible' && currentUser && ['developer', 'administrator', 'admin', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase())) {
+                if (isAdminRole()) refreshAdminPermissionCache().then(() => showDashboard());
+                loadMyPetugasSchedulesSafely();
+            }
         });
 
         // --- PANEL KONTROL ADMIN & PETUGAS ---
         function bukaPanelAdmin() {
-            if (!isAdminOrDeveloper()) { showModal('Panel operasional hanya dapat diakses akun Admin atau Developer.', 'Akses Ditolak'); return; }
+            if (!(isAdminOrDeveloper() || (isAdminRole() && adminPermissionCacheLoaded && adminPermissionCache.size > 0))) { showModal('Admin belum memiliki izin operasional. Minta Administrator atau Developer memberikan izin terlebih dahulu.', 'Akses Ditolak'); return; }
             document.getElementById('tab-dashboard').classList.add('hidden');
             document.getElementById('page-scan-jimpitan').classList.add('hidden');
             document.getElementById('panel-admin').classList.remove('hidden');
             document.getElementById('btn-global-back').classList.remove('hidden');
             document.getElementById('btn-global-back').classList.add('inline-flex');
 
-            pindahTabAdmin('tab-manage-users');
+            const firstAllowedTab = ['tab-manage-users','tab-payment-settings','tab-backup-settings','tab-activity-log','tab-arrears','tab-petugas-schedule'].find(canAccessAdminSettingsTab) || (isDeveloper() || isAdministrator() ? 'tab-manage-users' : null);
+            if (firstAllowedTab) pindahTabAdmin(firstAllowedTab);
             const scheduleDateInput = document.getElementById('schedule-date');
             if (scheduleDateInput && !scheduleDateInput.value) scheduleDateInput.value = new Date().toLocaleDateString('en-CA');
-            renderUserTable();
-            loadPaymentCenter();
+            if (canUsePermission('members.view') || canUsePermission('members.manage')) renderUserTable();
+            if (canUsePermission('payments.view') || canUsePermission('payments.manage')) loadPaymentCenter();
             if (isAdminOrDeveloper()) syncRegisteredProfilesToMembers();
-            renderActivityLogTable();
+            if (canUsePermission('activity.view')) renderActivityLogTable();
         }
 
         const ACCESS_PERMISSION_LABELS = {
@@ -5000,8 +5069,20 @@
             'reports.view': 'Melihat laporan',
             'reports.export': 'Mengekspor laporan',
             'activity.view': 'Melihat log aktivitas',
-            'registrations.approve': 'Menyetujui pendaftaran'
+            'registrations.approve': 'Menyetujui pendaftaran',
+            'backup.view': 'Melihat dan mengunduh backup',
+            'backup.manage': 'Membuat atau memulihkan backup',
+            'members.delete': 'Menghapus anggota',
+            'members.reset_setoran': 'Mereset status setoran anggota',
+            'cash.view': 'Melihat transaksi kas',
+            'cash.manage': 'Menambah dan mengubah transaksi kas',
+            'arrears.manage': 'Mengelola data tunggakan',
+            'payments.verify': 'Memverifikasi pengajuan pembayaran'
         };
+
+        // Daftar izin operasional yang dapat diberikan secara eksplisit kepada role Admin.
+        // Tidak ada izin bawaan untuk Admin; izin yang tidak tercatat selalu dianggap ditolak.
+        const ADMIN_PERMISSION_KEYS = Object.keys(ACCESS_PERMISSION_LABELS);
 
         async function loadAccessControlPanel() {
             const notice = document.getElementById('access-control-notice');
@@ -5015,8 +5096,8 @@
             notice.textContent = isDeveloper()
                 ? 'Developer: kewenangan penuh, termasuk pengaturan tampilan/logo, database, backup/restore, dan mode maintenance.'
                 : isAdministrator()
-                    ? 'Administrator: kewenangan operasional setara Developer, termasuk mengelola anggota, seluruh transaksi, setoran, jadwal, persetujuan, laporan, dan hak akses Admin. Tidak dapat mengakses pengaturan tampilan/logo, database, backup/restore, atau mode maintenance.'
-                    : 'Admin: hanya dapat membaca izin yang diberikan kepada akun sendiri.';
+                    ? 'Administrator: dapat mengelola seluruh pengaturan operasional dan izin Admin. Tidak dapat mengakses Mode Maintenance, Konfigurasi Database Supabase, dan Konfigurasi Tampilan.'
+                    : 'Admin: hanya dapat menggunakan fitur dengan izin aktif yang diberikan Administrator atau Developer. Izin kosong atau gagal dimuat berarti akses ditolak.';
             tbody.replaceChildren();
             try {
                 const [targets, records] = await Promise.all([
@@ -5104,7 +5185,7 @@
             const permissions = getSelectedAccessPermissionKeys();
             if (!target || !permissions.length) { showModal('Pilih akun Admin dan centang minimal satu jenis izin.', 'Data Belum Lengkap'); return; }
             const isGrant = action === 'grant';
-            const endpoint = isGrant ? 'rpc/jimpitan_grant_admin_permission' : 'rpc/jimpitan_revoke_admin_permission';
+            const endpoint = isGrant ? 'rpc/jimpitan_grant_admin_permission_v2' : 'rpc/jimpitan_revoke_admin_permission_v2';
             const succeeded = [];
             const failed = [];
             for (const permission of permissions) {
@@ -5127,6 +5208,65 @@
         async function grantSelectedAdminPermission() { await applySelectedAdminPermissions('grant'); }
 
         async function revokeSelectedAdminPermission() { await applySelectedAdminPermissions('revoke'); }
+
+        async function resetAllAdminPermissions() {
+            if (!(isDeveloper() || isAdministrator())) {
+                showModal('Hanya Developer atau Administrator yang dapat menghapus seluruh izin Admin.', 'Akses Ditolak');
+                return;
+            }
+            const confirmed = window.confirm(
+                'Semua izin aktif untuk seluruh akun dengan role Admin akan dicabut. Riwayat izin tetap disimpan. Setelah ini, Admin tidak dapat menggunakan fitur apa pun sampai Administrator atau Developer memberikan izin baru. Lanjutkan?'
+            );
+            if (!confirmed) return;
+
+            const notice = document.getElementById('access-control-notice');
+            if (notice) notice.textContent = 'Sedang mencabut seluruh izin aktif dari semua akun Admin…';
+            let targets = [];
+            let records = [];
+            try {
+                [targets, records] = await Promise.all([
+                    restRequest('rpc/jimpitan_list_access_targets', '', { method: 'POST', body: {} }),
+                    restRequest('rpc/jimpitan_list_admin_permission_records', '', { method: 'POST', body: {} })
+                ]);
+            } catch (err) {
+                showModal('Daftar akun atau riwayat izin tidak dapat dimuat. Tidak ada perubahan dilakukan. ' + String(err.message || err), 'Reset Gagal');
+                await loadAccessControlPanel();
+                return;
+            }
+
+            const adminTargets = (Array.isArray(targets) ? targets : []).filter(row => String(row.role || '').toLowerCase() === 'admin' && row.user_id);
+            const keysByUser = new Map();
+            adminTargets.forEach(row => keysByUser.set(String(row.user_id), new Set(ADMIN_PERMISSION_KEYS)));
+            (Array.isArray(records) ? records : []).forEach(row => {
+                const targetUserId = row && (row.user_id || row.target_user_id);
+                if (targetUserId && row.permission_key && row.is_enabled) {
+                    const userId = String(targetUserId);
+                    if (keysByUser.has(userId)) keysByUser.get(userId).add(String(row.permission_key));
+                }
+            });
+
+            const failures = [];
+            let revoked = 0;
+            for (const [userId, keys] of keysByUser.entries()) {
+                for (const permissionKey of keys) {
+                    try {
+                        await restRequest('rpc/jimpitan_revoke_admin_permission_v2', '', {
+                            method: 'POST',
+                            body: { p_target_user_id: userId, p_permission_key: permissionKey }
+                        });
+                        revoked++;
+                    } catch (err) {
+                        failures.push({ userId, permissionKey, message: String(err.message || err) });
+                    }
+                }
+            }
+            await loadAccessControlPanel();
+            if (failures.length) {
+                showModal('Reset belum sepenuhnya berhasil. ' + revoked + ' pencabutan berhasil dan ' + failures.length + ' gagal. Periksa hak akses database/RPC, lalu ulangi reset. Riwayat izin tidak dihapus.', 'Reset Sebagian');
+            } else {
+                showModal('Seluruh izin operasional untuk ' + adminTargets.length + ' akun Admin telah dicabut (' + revoked + ' operasi). Admin sekarang tidak memiliki izin bawaan. Administrator atau Developer dapat mengatur ulang izin dari panel ini. Riwayat tetap tersimpan.', 'Izin Admin Dikosongkan');
+            }
+        }
 
         async function saveSelectedAccountRole() {
             if (!isDeveloper()) { showModal('Hanya Developer yang dapat menetapkan peran Administrator.', 'Akses Ditolak'); return; }
@@ -5176,7 +5316,7 @@
             return { user, daily, dueDays, dueAmount, paidAmount, manualAmount, outstanding, unpaidDays, startDate: arrearsStart };
         }
         async function loadArrearsProgramSettings(options = {}) {
-            if (!isAdminOrDeveloper()) return false;
+            if (!requirePermission('reports.view')) return false;
             try {
                 const rows = await restRequest('rpc/jimpitan_get_program_settings', '', { method: 'POST', body: {} });
                 const setting = Array.isArray(rows) ? rows[0] : rows;
@@ -5212,7 +5352,7 @@
         }
         function saveManualArrears(event) {
             event.preventDefault();
-            if (!isAdminOrDeveloper()) return showModal('Input tunggakan manual hanya untuk Admin, Administrator, dan Developer.', 'Akses Ditolak');
+            if (!requirePermission('arrears.manage')) return;
             const memberId = document.getElementById('manual-arrears-member').value;
             const user = getArrearsEligibleMembers().find(u => String(u.memberId || u.member_id || u.id) === String(memberId));
             const amount = Number(document.getElementById('manual-arrears-amount').value);
@@ -5227,7 +5367,7 @@
             showModal('Tunggakan manual berhasil disimpan dan dijadwalkan untuk sinkronisasi cloud.', 'Tersimpan');
         }
         function deleteManualArrears(id) {
-            if (!isAdminOrDeveloper()) return showModal('Akses ditolak.', 'Akses Ditolak');
+            if (!requirePermission('arrears.manage')) return;
             if (!confirm('Hapus catatan tunggakan manual ini?')) return;
             db.manualArrears = (Array.isArray(db.manualArrears) ? db.manualArrears : []).filter(x => String(x.id) !== String(id));
             if (!saveDB()) return;
@@ -5235,7 +5375,7 @@
         }
 
         function renderArrearsReport() {
-            if (!isAdminOrDeveloper()) return;
+            if (!canUsePermission('reports.view')) return;
             const input = document.getElementById('arrears-program-start');
             const start = String(db.programStartDate || '').slice(0,10);
             if (input && input.value !== start) input.value = start;
@@ -5267,7 +5407,7 @@
             tbody.innerHTML = filtered.length ? filtered.map(r => `<tr class="border-b border-slate-800/80"><td class="p-3"><strong class="text-white">${escapeHtml(r.user.name || 'Anggota')}</strong><div class="text-[10px] text-slate-500">${escapeHtml(r.user.memberId || r.user.member_id || r.user.id || '')} · ${escapeHtml(r.user.address || '-')}</div></td><td class="p-3 whitespace-nowrap">${formatArrearsMoney(r.daily)}</td><td class="p-3 whitespace-nowrap">${formatArrearsMoney(r.dueAmount)}</td><td class="p-3 whitespace-nowrap text-emerald-300">${formatArrearsMoney(r.paidAmount)}</td><td class="p-3">${r.unpaidDays.toLocaleString('id-ID')} hari</td><td class="p-3 whitespace-nowrap font-bold ${r.outstanding>0?'text-rose-300':'text-emerald-300'}">${formatArrearsMoney(r.outstanding)}</td><td class="p-3 whitespace-nowrap">${r.startDate}</td></tr>`).join('') : '<tr><td colspan="7" class="p-4 text-center text-slate-500">Tidak ada anggota pada filter ini.</td></tr>';
         }
         async function saveArrearsProgramStart() {
-            if (!isAdminOrDeveloper()) { showModal('Fitur tunggakan hanya untuk Administrator, Admin, dan Developer.','Akses Ditolak'); return; }
+            if (!requirePermission('arrears.manage')) return;
             const input = document.getElementById('arrears-program-start');
             const value = String(input?.value || '').trim();
             if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value > getTodayDateString()) { showModal('Pilih tanggal mulai program yang valid dan tidak melebihi hari ini.','Tanggal Tidak Valid'); return; }
@@ -5284,7 +5424,7 @@
             }
         }
         function printArrearsReport() {
-            if (!isAdminOrDeveloper()) return;
+            if (!requirePermission('reports.export')) return;
             const start = db.programStartDate || '';
             if (!start) { showModal('Tetapkan tanggal mulai program terlebih dahulu.','Laporan Belum Siap'); return; }
             const today = getTodayDateString();
@@ -5296,11 +5436,15 @@
         }
 
         function pindahTabAdmin(tabId) {
-            if (tabId === 'tab-access-control' && !canOpenAccessControl()) { showModal('Menu Hak Akses hanya tersedia untuk Developer, Administrator, dan Admin.', 'Akses Ditolak'); return; }
-            if (tabId === 'tab-ui-settings' && !requireDeveloper('Menu Tampilan & Logo hanya tersedia untuk Developer.')) return;
-            if (['tab-maintenance-settings','tab-database-settings'].includes(tabId) && !requireDeveloper('Panel ini hanya tersedia untuk Developer.')) return;
-            if (tabId === 'tab-backup-settings' && !isAdminOrDeveloper()) { showModal('Backup/Restore hanya tersedia untuk Administrator dan Developer.', 'Akses Ditolak'); return; }
-            if (tabId === 'tab-payment-settings' && !isAdminOrDeveloper()) { showModal('Pengaturan pembayaran hanya tersedia untuk Admin dan Developer.', 'Akses Ditolak'); return; }
+            // Satu gerbang otorisasi untuk semua tab panel. Hak Administrator mencakup
+            // seluruh pengaturan umum, tetapi tidak mencakup tiga tab khusus Developer.
+            if (!canAccessAdminSettingsTab(tabId)) {
+                const developerOnly = ['tab-ui-settings', 'tab-database-settings', 'tab-maintenance-settings'].includes(tabId);
+                showModal(developerOnly
+                    ? 'Menu ini hanya dapat diakses oleh Developer.'
+                    : 'Menu ini tidak tersedia untuk role akun Anda.', 'Akses Ditolak');
+                return;
+            }
             if (tabId === 'tab-ui-settings' || tabId === 'tab-maintenance-settings') {
                 const settings = safeParseLocalStorage('jimpitan_ui_settings', {});
                 const maintenanceToggle = document.getElementById('setting-maintenance-enabled');
@@ -5334,8 +5478,11 @@
 
         // Muat ulang direktori anggota dari profil server, bukan dari formulir pendaftaran.
         async function loadRoleManagementMembers() {
-            if (!isAdminOrDeveloper()) {
-                showModal('Menu Kelola Anggota hanya dapat diakses Developer dan Admin.', 'Akses Ditolak');
+            if (!(canUsePermission('members.view') || canUsePermission('members.manage'))) {
+                return;
+            }
+            if (!supabaseAuthSession) {
+                showModal('Sesi database belum tersedia.', 'Akses Ditolak');
                 return;
             }
             if (!supabaseConfig || !supabaseAuthSession) {
@@ -5356,8 +5503,11 @@
         }
 
         function openMemberRoleEditor(userId) {
-            if (!isAdminOrDeveloper()) {
-                showModal('Hanya Developer dan Admin yang boleh mengedit data anggota.', 'Akses Ditolak');
+            if (!requirePermission('members.manage')) {
+                return;
+            }
+            if (!supabaseAuthSession) {
+                showModal('Sesi database belum tersedia.', 'Akses Ditolak');
                 return;
             }
             const user = db.users.find(item => String(item.id) === String(userId));
@@ -5396,8 +5546,7 @@
         }
 
         async function saveMemberRole() {
-            if (!isAdminOrDeveloper()) {
-                showModal('Akses ditolak. Hanya Developer dan Admin yang boleh mengedit data anggota.', 'Akses Ditolak');
+            if (!requirePermission('members.manage')) {
                 return;
             }
             const targetUserId = String(document.getElementById('member-role-user-id').value || '').trim();
@@ -5454,8 +5603,7 @@
         }
 
         async function resetMemberSetoran(userId) {
-            if (!isAdminOrDeveloper()) {
-                showModal('Hanya Developer dan Admin yang boleh mereset status setoran anggota.', 'Akses Ditolak');
+            if (!requirePermission('members.reset_setoran')) {
                 return;
             }
             const target = db.users.find(item => String(item.id) === String(userId));
@@ -5494,7 +5642,9 @@
             const tbody = document.getElementById('table-users-body');
             tbody.innerHTML = '';
 
-            const isAdmin = isAdminOrDeveloper();
+            const canView = canUsePermission('members.view') || canUsePermission('members.manage');
+            const canEdit = canUsePermission('members.manage');
+            if (!canView) { if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="p-5 text-center text-slate-400">Anda belum diberi izin melihat data anggota.</td></tr>'; return; }
 
             deduplicateMemberUsers(db.users).forEach(u => {
                 const tr = document.createElement('tr');
@@ -5509,16 +5659,16 @@
 
                 let actionTd = '';
                 const targetRole = String(u.role || 'warga').toLowerCase();
-                const canDeleteThisMember = (isDeveloper() || isAdministrator()) &&
+                const canDeleteThisMember = canUsePermission('members.delete') &&
                     targetRole !== 'developer' &&
-                    (isDeveloper() || targetRole !== 'administrator');
-                if (isAdmin && targetRole !== 'developer') {
+                    (isDeveloper() || !['administrator','developer'].includes(targetRole));
+                if ((canEdit || canUsePermission('members.reset_setoran') || canUsePermission('members.delete')) && targetRole !== 'developer') {
                     actionTd = `
                         <td class="p-4 text-center">
                             <div class="flex flex-wrap justify-center gap-1.5">
-                            <button onclick="openMemberRoleEditor(decodeURIComponent('${encodeURIComponent(String(u.id))}'))" class="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/20 cursor-pointer" title="Edit data anggota"><i class="fa-solid fa-user-pen"></i><span>Edit</span></button>
-                            <button onclick="resetMemberSetoran(decodeURIComponent('${encodeURIComponent(String(u.id))}'))" class="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer" title="Reset status setoran hari ini"><i class="fa-solid fa-rotate-left"></i><span>Reset Setoran</span></button>
-                            ${canDeleteThisMember ? `<button onclick="deleteUser(decodeURIComponent('${encodeURIComponent(String(u.id))}'))" class="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/20 cursor-pointer" title="Hapus anggota"><i class="fa-solid fa-trash-can"></i><span>Hapus</span></button>` : ''}
+                            ${canEdit ? `<button onclick="openMemberRoleEditor(decodeURIComponent('${encodeURIComponent(String(u.id))}'))" class="inline-flex items-center gap-1 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-2 text-[10px] font-semibold text-indigo-300 hover:bg-indigo-500/20 cursor-pointer" title="Edit data anggota"><i class="fa-solid fa-user-pen"></i><span>Edit</span></button>` : ''}
+                            ${canUsePermission('members.reset_setoran') ? `<button onclick="resetMemberSetoran(decodeURIComponent('${encodeURIComponent(String(u.id))}'))" class="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[10px] font-semibold text-amber-300 hover:bg-amber-500/20 cursor-pointer" title="Reset status setoran hari ini"><i class="fa-solid fa-rotate-left"></i><span>Reset Setoran</span></button>` : ''}
+                            ${(canDeleteThisMember && canUsePermission('members.delete')) ? `<button onclick="deleteUser(decodeURIComponent('${encodeURIComponent(String(u.id))}'))" class="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[10px] font-semibold text-rose-300 hover:bg-rose-500/20 cursor-pointer" title="Hapus anggota"><i class="fa-solid fa-trash-can"></i><span>Hapus</span></button>` : ''}
                         </div>
                         </td>
                     `;
@@ -5546,7 +5696,7 @@
         }
 
         function toggleUserStatus(userId) {
-            if (!isAdminOrDeveloper()) { showModal('Hanya Admin atau Developer yang dapat mengubah status anggota.', 'Akses Ditolak'); return; }
+            if (!requirePermission('payments.manage')) { return; }
             const user = db.users.find(u => String(u.id) === String(userId));
             if (user && String(user.role || '').toLowerCase() === 'developer') { showModal('Akun Developer dilindungi dan tidak dapat diubah dari menu anggota.', 'Aksi Ditolak'); return; }
             if (user) {
@@ -5579,7 +5729,7 @@
         }
 
         function openModalUser(userId = null) {
-            if (!isAdminOrDeveloper()) { showModal('Menu ini hanya dapat diakses Admin atau Developer.', 'Akses Ditolak'); return; }
+            if (!requirePermission('members.manage')) return;
             if (userId) {
                 const protectedUser = db.users.find(x => Number(x.id) === Number(userId));
                 if (protectedUser && String(protectedUser.role || '').toLowerCase() === 'developer') { showModal('Akun Developer dilindungi dan tidak dapat diedit dari menu anggota.', 'Aksi Ditolak'); return; }
@@ -5632,7 +5782,7 @@
 
         async function saveUserModal(e) {
             e.preventDefault();
-            if (!isAdminOrDeveloper()) { showModal('Hanya Admin atau Developer yang dapat mengelola anggota.', 'Akses Ditolak'); return; }
+            if (!requirePermission('members.manage')) return;
             const id = document.getElementById('modal-user-id').value;
             const name = document.getElementById('modal-name').value.trim();
             const username = document.getElementById('modal-username').value.trim();
@@ -5721,10 +5871,7 @@
         }
 
         async function deleteUser(userId) {
-            if (!currentUser || !(isDeveloper() || isAdministrator())) {
-                showModal('Penghapusan anggota hanya dapat dilakukan oleh Developer atau Administrator.', 'Akses Ditolak');
-                return;
-            }
+            if (!currentUser || !requirePermission('members.delete')) return;
             const idx = db.users.findIndex(u => String(u.id) === String(userId) || (String(userId).trim() !== '' && Number.isFinite(Number(userId)) && Number.isFinite(Number(u.id)) && Number(u.id) === Number(userId)));
             if (idx === -1) {
                 showModal('Anggota tidak ditemukan pada data aktif. Muat ulang data cloud lalu coba kembali.', 'Data Tidak Ditemukan');
@@ -5821,6 +5968,7 @@
         }
 
         function renderActivityLogTable() {
+            if (!canUsePermission('activity.view')) return;
             const tbody = document.getElementById('table-activity-body');
             tbody.innerHTML = '';
 
@@ -6006,6 +6154,7 @@
 
         // --- BACKUP & RESTORE DATA ---
         function backupData() {
+            if (!requirePermission('backup.view')) return;
             try {
                 const payload = {
                     version: 2,
@@ -6030,6 +6179,7 @@
         }
 
         function restoreData(e) {
+            if (!requirePermission('backup.manage')) { if (e?.target) e.target.value = ''; return; }
             const file = e.target.files && e.target.files[0];
             if (!file) return;
             if (file.size > 10 * 1024 * 1024) { showModal('Ukuran backup melebihi 10 MB.', 'Restore Gagal'); e.target.value = ''; return; }
@@ -6336,7 +6486,7 @@
         }
 
         function printAllQrCodes() {
-            if (!currentUser || !['admin', 'administrator', 'petugas', 'developer'].includes(String(currentUser.role || '').toLowerCase())) {
+            if (!currentUser || !['administrator', 'developer', 'petugas', 'warga'].includes(String(currentUser.role || '').toLowerCase()) && !(isAdminRole() && canUsePermission('schedules.view'))) {
                 showModal('Fitur cetak seluruh QR hanya tersedia untuk Admin dan Petugas.', 'Akses Ditolak');
                 return;
             }
@@ -6491,7 +6641,7 @@
         }
         async function loadPaymentCenter() {
             if (!currentUser || !supabaseAuthSession) return;
-            const admin = isAdminOrDeveloper();
+            const admin = canUsePermission('payments.view') || canUsePermission('payments.manage');
             const submitForm = document.getElementById('payment-submit-form');
             if (submitForm) submitForm.classList.toggle('hidden', String(currentUser.role || '').toLowerCase() !== 'warga');
             const adminPanel = document.getElementById('payment-admin-panel');
@@ -6543,7 +6693,7 @@
         }
         async function savePaymentSettings(event) {
             event.preventDefault();
-            if (!isAdminOrDeveloper()) return showModal('Hanya Admin, Administrator, atau Developer yang dapat mengatur metode pembayaran.', 'Akses Ditolak');
+            if (!requirePermission('payments.manage')) return;
             if (!supabaseAuthSession || !supabaseConfig) return showModal('Sesi Supabase belum tersedia.', 'Login Diperlukan');
             const file = document.getElementById('payment-qris-file')?.files?.[0];
             const banks = [...document.querySelectorAll('#payment-bank-rows > div')].map(row => ({
@@ -6639,7 +6789,7 @@
             } finally { button.disabled = false; button.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-2"></i>Kirim untuk Verifikasi'; }
         }
         async function loadAdminPaymentSubmissions() {
-            if (!isAdminOrDeveloper()) return;
+            if (!(canUsePermission('payments.verify') || canUsePermission('payments.manage'))) return;
             const target = document.getElementById('payment-admin-history');
             if (!target) return;
             try {
@@ -6649,7 +6799,7 @@
             } catch (err) { target.textContent = 'Tidak dapat memuat pengajuan. Periksa migrasi SQL dan kebijakan RLS: ' + err.message; }
         }
         async function openPaymentProof(path) {
-            if (!isAdminOrDeveloper()) return;
+            if (!(canUsePermission('payments.verify') || canUsePermission('payments.manage'))) return;
             try {
                 const token = await getValidAccessToken();
                 const response = await fetch(`${supabaseConfig.url.replace(/\/$/,'')}/storage/v1/object/sign/${PAYMENT_PROOF_BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`, { method:'POST', headers:{ apikey:supabaseConfig.key, Authorization:'Bearer '+token, 'Content-Type':'application/json' }, body:JSON.stringify({ expiresIn:300 }) });
@@ -6661,7 +6811,7 @@
             } catch (err) { showModal('Bukti tidak dapat dibuka: ' + err.message, 'Gagal Membuka Bukti'); }
         }
         async function reviewPayment(id, status) {
-            if (!isAdminOrDeveloper() || !['approved','rejected'].includes(status)) return;
+            if (!canUsePermission('payments.verify') || !['approved','rejected'].includes(status)) return;
             const reviewNote = prompt(status === 'approved' ? 'Catatan verifikasi (opsional):' : 'Alasan penolakan:');
             if (reviewNote === null) return;
             try {
