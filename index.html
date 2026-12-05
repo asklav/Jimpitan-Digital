@@ -3503,6 +3503,33 @@
             });
         }
 
+        // Satu akun anggota hanya boleh tampil sekali untuk setiap member_id kanonis.
+        // Jika snapshot lama memiliki salinan ganda, utamakan baris yang tertaut ke Auth.
+        function deduplicateMemberUsers(users) {
+            const result = [];
+            const indexByKey = new Map();
+            for (const user of (Array.isArray(users) ? users : [])) {
+                if (!user || typeof user !== 'object') continue;
+                const memberId = String(user.memberId ?? user.member_id ?? '').trim();
+                const authUid = String(user.authUid ?? user.auth_uid ?? '').trim();
+                const email = String(user.email || user.username || '').trim().toLowerCase();
+                const key = memberId ? 'member:' + memberId : authUid ? 'auth:' + authUid : email ? 'email:' + email : 'id:' + String(user.id ?? result.length);
+                if (!indexByKey.has(key)) {
+                    indexByKey.set(key, result.length);
+                    result.push(user);
+                    continue;
+                }
+                const existingIndex = indexByKey.get(key);
+                const existing = result[existingIndex];
+                const score = item => (item.authUid || item.auth_uid ? 4 : 0) + (item.accountActive !== false ? 2 : 0) + (item.email ? 1 : 0);
+                const preferred = score(user) > score(existing) ? user : existing;
+                const secondary = preferred === user ? existing : user;
+                // Salin hanya nilai yang belum ada; identitas akun pemenang tetap dipertahankan.
+                result[existingIndex] = { ...secondary, ...preferred };
+            }
+            return result;
+        }
+
         // Sinkronkan semua profil aktif Supabase ke tabel Akses & Status Anggota.
         // jimpitan_warga_status adalah sumber ID warga; fungsi ini hanya menautkan akun.
         async function syncRegisteredProfilesToMembers() {
@@ -3686,6 +3713,12 @@
                     user.lastPaidDate = statusRow.last_paid_date || null;
                     user.accountActive = profile.is_active === true;
                     if (before !== JSON.stringify([user.authUid, user.email, user.username, user.name, user.role, user.memberId, user.address, user.dailyNominal, user.status, user.lastPaidDate])) changed = true;
+                }
+
+                const uniqueUsers = deduplicateMemberUsers(db.users);
+                if (uniqueUsers.length !== db.users.length) {
+                    db.users = uniqueUsers;
+                    changed = true;
                 }
 
                 if (changed) {
@@ -5463,7 +5496,7 @@
 
             const isAdmin = isAdminOrDeveloper();
 
-            db.users.forEach(u => {
+            deduplicateMemberUsers(db.users).forEach(u => {
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-800/40 transition border-b border-slate-800/50";
 
